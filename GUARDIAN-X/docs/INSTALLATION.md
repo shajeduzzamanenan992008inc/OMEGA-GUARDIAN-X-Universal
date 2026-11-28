@@ -31,6 +31,22 @@ python -m pip install -e .
 python -m pytest -q
 ```
 
+### A non-editable install shadows the working tree
+
+`python -m pip install .` (or installing the wheel) copies `ogx` into
+`site-packages`. That copy is what the `ogx` script runs, and it does **not**
+track later edits: after pulling new commands, `ogx <new-command>` fails with
+`invalid choice` while the same command works through the source tree. Either
+reinstall after such a change, or install editable. Diagnose with:
+
+```bash
+python -c "import ogx; print(ogx.__file__)"   # must point at src/ogx
+```
+
+With `--user`, the `ogx` script lands in the user `Scripts` directory
+(`%APPDATA%\Python\<ver>\Scripts` on Windows), which is often not on `PATH`;
+`python -m ogx ...` works regardless.
+
 ## Install from a built wheel
 
 ```bash
