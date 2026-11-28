@@ -20,6 +20,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+# `cryptography` ships only with the optional [auth]/[saml] extras, and the
+# base install is stdlib-only, so skip instead of failing collection.
+pytest.importorskip("cryptography", reason="OIDC tests need the omega-guardian-x[auth] extra")
+
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature

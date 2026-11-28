@@ -16,6 +16,12 @@ import zlib
 from datetime import datetime, timedelta, timezone
 
 import pytest
+
+# `cryptography` and `lxml` ship only with the optional [saml] extra, and the
+# base install is stdlib-only, so skip instead of failing collection.
+pytest.importorskip("cryptography", reason="SAML tests need the omega-guardian-x[saml] extra")
+pytest.importorskip("lxml", reason="SAML tests need the omega-guardian-x[saml] extra")
+
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
