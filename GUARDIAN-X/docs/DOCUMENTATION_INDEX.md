@@ -40,8 +40,10 @@ reports were classified but not re-verified line by line against current code.
 | `docs/SECURITY_MODEL.md` | threat model, controls | TB-11/TB-12 and T-21..T-28 added; ENT claim corrected; ENT-03 offline-vs-live distinction |
 | `docs/ENTERPRISE_AUTHENTICATION.md` | ENT-03 OIDC/SAML/sessions/MFA, threat controls and exact live-IdP prerequisite | new; matches code; live IdP marked external |
 | `docs/ATTESTATION_THREAT_MODEL.md` | ID-14 signed host attestation format, trust policy and threats | new; mechanism matches code; trust root unratified |
-| `docs/MASTER_COMPLETION_TRACKER.md` | requirement status | 2026-11-28 enterprise-auth/attestation addendum; matrix rows reconciled |
-| `docs/MASTER_COMPLETION_REPORT.md` | completion report | 2026-11-28 enterprise-auth/attestation addendum |
+| `docs/MACHINE_MIGRATION.md` | ID-12 portable machine migration manifest, refusals and harness | new; matches `migration.py`; real second machine marked BLOCKED |
+| `docs/LOCAL_GIT_HOST.md` | local Git host adapter plus explicit local↔remote sync (ID-13) | §7 added for `connectors/sync.py`; adapter itself remains read-only |
+| `docs/MASTER_COMPLETION_TRACKER.md` | requirement status | 2026-11-28 enterprise-auth/attestation addendum and offline ID-12/ID-13/ENT-06 addendum; matrix rows reconciled |
+| `docs/MASTER_COMPLETION_REPORT.md` | completion report | 2026-11-28 enterprise-auth/attestation addendum and §15 offline completion addendum |
 | `docs/PRODUCTION_READINESS_ASSESSMENT.md` | PRD-01 gap matrix | new; source-derived |
 | `docs/POSTGRESQL_BACKEND.md` | ENT-02 opt-in PostgreSQL store, migrations and queue semantics | matches `enterprise/database.py`; live server step marked BLOCKED |
 | `docs/OWNER_DECISIONS_AND_EXTERNAL_PREREQUISITES.md` | D1–D12 and every external blocker with minimum owner action | new; source- and environment-derived |

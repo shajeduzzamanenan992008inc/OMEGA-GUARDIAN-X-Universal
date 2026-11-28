@@ -32,6 +32,7 @@ from .agents.registry import discover_agents
 from .skills.registry import list_skills, validate_skill
 from .policy import load_project_policy
 from .connectors.git import inspect_repository, inspect_remote, clone_repository, _run as git_run
+from .connectors.sync import describe_remote, plan_sync, pull_sync, push_sync
 from .connectors.providers import ProviderClient
 from .licenses import inventory_licenses
 from .toolchains import discover_toolchains
@@ -2129,9 +2130,71 @@ def cmd_repo(args: argparse.Namespace) -> int:
             result = git_run(["push", "--set-upstream", "--", args.remote, args.branch], cwd=root, timeout=180)
             if result.returncode != 0: raise RuntimeError((result.stderr or result.stdout).strip())
             print(result.stderr or result.stdout or "Push completed.")
+        elif args.repo_action == "sync-plan":
+            root = _root(args.path)
+            _json_print({
+                "remote": describe_remote(root, args.remote),
+                "plan": plan_sync(root, remote=args.remote, branch=args.branch).to_dict(),
+            })
+        elif args.repo_action == "sync-push":
+            if not args.confirm:
+                raise PermissionError("Pushing to a remote requires --confirm.")
+            if _requires_email_approval():
+                queued = _queue_action_approval("repo.sync_push",
+                    {"path": str(_root(args.path)), "branch": args.branch, "remote": args.remote},
+                    "Fast-forward push a strictly-ahead branch to the selected remote.",
+                    getattr(args, "requester_subject", None))
+                _print_approval_queued(queued)
+                return 0
+            _json_print(push_sync(_root(args.path), remote=args.remote,
+                                  branch=args.branch, confirm=True))
+        elif args.repo_action == "sync-pull":
+            if not args.confirm:
+                raise PermissionError("Pulling from a remote requires --confirm.")
+            if _requires_email_approval():
+                queued = _queue_action_approval("repo.sync_pull",
+                    {"path": str(_root(args.path)), "branch": args.branch, "remote": args.remote},
+                    "Fast-forward pull a strictly-behind branch from the selected remote.",
+                    getattr(args, "requester_subject", None))
+                _print_approval_queued(queued)
+                return 0
+            _json_print(pull_sync(_root(args.path), remote=args.remote,
+                                  branch=args.branch, confirm=True))
         return 0
     except (OSError, ValueError, RuntimeError, PermissionError) as exc:
         print(f"Repository operation failed: {exc}", file=sys.stderr); return 2
+
+
+def cmd_migration(args: argparse.Namespace) -> int:
+    from .migration import (
+        build_manifest, import_manifest, load_manifest, verify_manifest, write_manifest,
+    )
+
+    try:
+        state_root = Path(args.state_root) if getattr(args, "state_root", None) else state_dir()
+        if args.migration_action == "export":
+            manifest = build_manifest(_root(args.path), state_root=state_root)
+            target = write_manifest(manifest, Path(args.output))
+            _json_print({"manifest": str(target), "manifest_hash": manifest["manifest_hash"]})
+        elif args.migration_action == "verify":
+            manifest = load_manifest(Path(args.manifest))
+            _json_print(verify_manifest(manifest, _root(args.path), state_root=state_root))
+        elif args.migration_action == "import":
+            if not args.confirm:
+                raise PermissionError(
+                    "Importing a migration can rebind host.json and requires --confirm."
+                )
+            manifest = load_manifest(Path(args.manifest))
+            _json_print(import_manifest(
+                manifest,
+                _root(args.path),
+                state_root=state_root,
+                adopt_host=args.adopt_host,
+                confirm=True,
+            ))
+        return 0
+    except (OSError, ValueError, RuntimeError, PermissionError) as exc:
+        print(f"Migration operation failed: {exc}", file=sys.stderr); return 2
 
 
 def cmd_platform(args: argparse.Namespace) -> int:
@@ -3471,6 +3534,45 @@ def build_parser() -> argparse.ArgumentParser:
     repo_push.add_argument("--confirm", action="store_true")
     repo_push.add_argument("--requester-subject")
     repo_push.set_defaults(func=cmd_repo)
+    repo_sync_plan = repo_sub.add_parser("sync-plan", help="Compare a local branch with its remote without writing")
+    repo_sync_plan.add_argument("path")
+    repo_sync_plan.add_argument("--remote", default="origin")
+    repo_sync_plan.add_argument("--branch", default=None)
+    repo_sync_plan.set_defaults(func=cmd_repo)
+    repo_sync_push = repo_sub.add_parser("sync-push", help="Fast-forward push a strictly-ahead branch")
+    repo_sync_push.add_argument("path")
+    repo_sync_push.add_argument("--remote", default="origin")
+    repo_sync_push.add_argument("--branch", default=None)
+    repo_sync_push.add_argument("--confirm", action="store_true")
+    repo_sync_push.add_argument("--requester-subject")
+    repo_sync_push.set_defaults(func=cmd_repo)
+    repo_sync_pull = repo_sub.add_parser("sync-pull", help="Fast-forward pull a strictly-behind branch")
+    repo_sync_pull.add_argument("path")
+    repo_sync_pull.add_argument("--remote", default="origin")
+    repo_sync_pull.add_argument("--branch", default=None)
+    repo_sync_pull.add_argument("--confirm", action="store_true")
+    repo_sync_pull.add_argument("--requester-subject")
+    repo_sync_pull.set_defaults(func=cmd_repo)
+
+    migration = sub.add_parser("migration", help="Export, verify and import portable machine-migration manifests")
+    migration_sub = migration.add_subparsers(dest="migration_action", required=True)
+    migration_export = migration_sub.add_parser("export", help="Write a machine-independent manifest for a project")
+    migration_export.add_argument("path")
+    migration_export.add_argument("--output", required=True)
+    migration_export.add_argument("--state-root")
+    migration_export.set_defaults(func=cmd_migration)
+    migration_verify = migration_sub.add_parser("verify", help="Verify a manifest against a copied project without changing state")
+    migration_verify.add_argument("path")
+    migration_verify.add_argument("manifest")
+    migration_verify.add_argument("--state-root")
+    migration_verify.set_defaults(func=cmd_migration)
+    migration_import = migration_sub.add_parser("import", help="Verify a copied project and optionally adopt the destination host")
+    migration_import.add_argument("path")
+    migration_import.add_argument("manifest")
+    migration_import.add_argument("--state-root")
+    migration_import.add_argument("--adopt-host", action="store_true")
+    migration_import.add_argument("--confirm", action="store_true")
+    migration_import.set_defaults(func=cmd_migration)
 
     platform = sub.add_parser("platform", help="Universal multi-platform status, capabilities and approval-gated operations")
     platform_sub = platform.add_subparsers(dest="platform_action", required=True)

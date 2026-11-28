@@ -114,8 +114,8 @@ any live provider API call with credentials, release signing.
 | ID-09 | Identity explainability | `identity explain` evidence report | CLI test `verified` classification | TESTED |
 | ID-10 | C: → D: relocation | relocation engine (`plan`/`apply`/`verify`/`recover`) with journal, rollback, hash-verified copy, source-retained default and explicit delete confirmation; simulated-media coverage added for permission failure (EACCES), full volume (ENOSPC), disconnect mid-copy (EIO) with clean retry, uncreatable target, partial destination, and path-independent identity (no absolute path in `identity.json`). **Physical second-volume run remains BLOCKED** (single fixed volume). | `tests/test_relocation_engine.py` (17) + `tests/test_relocation_media_edges.py` (9 passed) | PARTIAL (simulated; physical BLOCKED) |
 | ID-11 | USB/removable relocation | same engine: copy to a differently named mount path preserves PID/identity hash, remount at a new path is detected as a duplicate identity (not a silent fork), no absolute drive path is treated as identity. **Real removable media run remains BLOCKED.** | `tests/test_relocation_media_edges.py` (9 passed) | PARTIAL (simulated; physical BLOCKED) |
-| ID-12 | Machine-to-machine migration | identity import/adoption primitives (`adopt_host_identity`, identity schema vectors) and a copy-relocation fixture that keeps the PID, carries no hostname, and reports host-local differences. **Second-machine run remains BLOCKED** (single machine). | `tests/test_identity_vectors.py`, `tests/test_identity_lineage.py`, `tests/test_relocation_media_edges.py` | PARTIAL (simulated; second machine BLOCKED) |
-| ID-13 | Local ↔ GitHub end-to-end identity | registry linking and duplicate detection logic only; no authorized least-privilege credential was supplied, so remote registration/link/clone/reconcile could not be exercised. | — | BLOCKED (no credential) |
+| ID-12 | Machine-to-machine migration | `migration.py`: portable migration manifest (`build_manifest`/`load_manifest`/`validate_manifest`/`verify_manifest`/`import_manifest`) carrying project id + identity digest, sorted config file digests, runtime/version compatibility and a machine-independent manifest hash; secrets, `.env`, keyrings, journals and registries are excluded by construction; path traversal, absolute-path, symlink and digest-mismatch manifests are refused; host identity is adopted explicitly (never implicitly) with rollback. CLI `migration export|verify|import`. Harness `_dev/tools/verify_second_machine.py` simulates a foreign host binding. **Real second-machine run remains BLOCKED** (single machine). | `tests/test_migration_manifest.py` (13 passed, 1 skipped: symlink unavailable); `_dev/tools/verify_second_machine.py` exit 0 | IMPLEMENTED + TESTED offline; second machine BLOCKED_EXTERNAL |
+| ID-13 | Local ↔ GitHub end-to-end identity | `connectors/sync.py`: plan/push/pull between a local repository and a named remote with fast-forward-only semantics, protected-branch refusal, divergence and dirty-tree refusal, no `--force` path, post-operation integrity verification and rollback of a failed pull; `describe_remote` reports remote/upstream state. CLI `repo sync-plan|sync-push|sync-pull`. Registry linking and duplicate detection already existed. **Remote GitHub write credential still absent**, so live push to the project repository remains BLOCKED_EXTERNAL. | `tests/test_git_sync.py` (18 passed) with local bare-repository E2E and CLI coverage | IMPLEMENTED + TESTED offline (local bare remotes); live GitHub write BLOCKED_EXTERNAL |
 | ID-14 | Signed identity attestation | `enterprise/attestation.py`: versioned Ed25519 attestations binding project, host, runtime and file measurements; key rotation/revocation, explicit trust store, expiry/nonce replay protection and CLI create/verify. Owner trust policy is unratified. | `tests/test_attestation.py`; `docs/ATTESTATION_THREAT_MODEL.md` | IMPLEMENTED + TESTED offline; trust policy OWNER_APPROVAL_REQUIRED (D2/EXT-14) |
 | ID-15 | Owner ratification of D1–D12 | recommendations documented only | §Decision register | BLOCKED |
 
@@ -208,7 +208,7 @@ any live provider API call with credentials, release signing.
 | ENT-03 | OIDC/SAML/MFA | `oidc.py` (code+PKCE, JWKS, discovery), `saml.py` (HTTP-POST SP, pinned XMLDSig), `sessions.py` (idle+absolute expiry, revocation) and `mfa.py` (RFC 6238 TOTP, scrypt recovery codes, policy); API accepts `ogxss.` session tokens. No IdP configured and no live verification. | `tests/test_oidc.py`, `tests/test_saml.py`, `tests/test_sessions.py`, `tests/test_mfa.py`, `tests/test_api.py`; `docs/ENTERPRISE_AUTHENTICATION.md` | IMPLEMENTED + TESTED offline; LIVE BLOCKED_EXTERNAL (EXT-02) |
 | ENT-04 | RBAC | `src/ogx/enterprise/authz.py`: 5-role/29-action matrix, deny-by-default, explicit-deny precedence, tenant binding and `require()` enforcement shared by CLI, API, dashboard and store helpers; custom-role authoring is not implemented. | `tests/test_authz.py` (16), `tests/test_api.py`, `_dev/tests/test_architecture.py` | TESTED (no custom roles) |
 | ENT-05 | Service identities and tenant isolation | `enterprise/service_identity.py` + store tables: tenant-scoped accounts, role∩scope bearer tokens (SHA-256 at rest, bounded expiry, revocation, account disablement), `organization_id` predicate on every scoped query and object-level policy checks. Operator-driven rotation is implemented; scheduling is not. | `tests/test_enterprise_identity.py` (20), `tests/test_api.py` tenant cases | TESTED (operator rotation) |
-| ENT-06 | Encryption, KMS, rotation | `enterprise/crypto.py`: RFC 8439 ChaCha20-Poly1305 in portable Python, `KMSProvider` seam, local 0600 keyring with rotation/revocation, purpose/AAD-bound envelopes; `enterprise/secrets.py` tenant vault with audited read/write/rotate. No managed KMS or HSM; pure-Python AEAD is not constant-time. | `tests/test_crypto_kms.py` (14) incl. RFC vectors, rotation, revocation, tenant binding, role denial | TESTED (local provider; managed KMS BLOCKED) |
+| ENT-06 | Encryption, KMS, rotation | `enterprise/crypto.py`: RFC 8439 ChaCha20-Poly1305 in portable Python, `KMSProvider` seam, local 0600 keyring with rotation/revocation, purpose/AAD-bound envelopes; `enterprise/secrets.py` tenant vault with audited read/write/rotate; `enterprise/kms_remote.py`: HTTPS envelope-KMS adapter over `/v1/{encrypt,decrypt,rotate,revoke,describe}` with closed request/response schemas, loopback-or-TLS endpoint validation, redirect refusal, bounded body/timeout, bearer token excluded from logs and errors, and re-validation of every returned envelope. No managed KMS/HSM account or SDK; pure-Python AEAD is not constant-time. | `tests/test_crypto_kms.py` (14) incl. RFC vectors, rotation, revocation, tenant binding, role denial; `tests/test_kms_remote.py` (13) incl. redirect refusal, oversized/truncated response, revoked key, tampered envelope, transport failure | TESTED (local + remote-adapter contract; live managed KMS BLOCKED_EXTERNAL) |
 | ENT-07 | Job queue/workers/DLQ | `src/ogx/jobs.py`: durable SQLite queue with `BEGIN IMMEDIATE` claim, bounded pending+leased capacity, dedupe keys, attempt budget, exponential backoff, lease reaping, dead-letter state with approval-gated requeue, redacted errors and a bounded worker loop. A PostgreSQL-backed deployment is still absent (ENT-02). | `tests/test_jobs.py` (14 passed): capacity rejection, dedupe, backoff, DLQ, lease loss, concurrent claims. | TESTED (SQLite backend; Postgres BLOCKED) |
 | ENT-08 | Durable REST API | `src/ogx/api/server.py`: `v1` over loopback HTTP with bearer service auth, policy-checked tenant routes, 64 KiB body cap, JSON-only writes, bounded offset pagination, idempotency keys, per-token rate limiting, request ids, uniform error schema, no CORS, and a generated OpenAPI 3.1 document at `/api/v1/openapi.json` (`src/ogx/api/openapi.py`) built from the same constants the router uses. No deprecation policy document, HA deployment or TLS termination. | `tests/test_api.py` (16) over a real loopback socket, `tests/test_observability.py` (OpenAPI + metrics) | TESTED |
 | ENT-09 | Monitoring/metrics/tracing | `src/ogx/api/observability.py`: thread-safe bounded registry (per-route counts/errors/duration, status codes, public error-code counters, in-flight gauge, uptime) at `/api/v1/metrics` as JSON or Prometheus text; `/ready` now reports `database` and `schema` checks separately with 503 on failure; correlation id on every response, error and log line. Metrics are per-process with optional SQLite persistence; OTLP/HTTP tracing and signed alert webhooks are implemented and tested. No live collector or receiver is verified and retention is operator-configured. | `tests/test_observability.py`, `tests/test_tracing_alerts.py` over real loopback sockets | PARTIAL (metrics, persistence, tracing and webhook signing TESTED; live delivery BLOCKED_EXTERNAL) |
@@ -702,6 +702,85 @@ PostgreSQL URL, managed KMS/HSM, Docker/Kubernetes/SSH/Codespaces targets,
 GitHub write credential, USB media, second machine, independent reviewer,
 release signing/publication and production RPO/RTO. No completion claim is
 made for any of them.
+
+Classification remains: **DEVELOPMENT INCOMPLETE — PRODUCTION ACCEPTANCE
+BLOCKED**.
+
+## Addendum — 2026-11-28 — offline ID-12/ID-13 completion and remote KMS adapter
+
+**Branch:** `feat/omega-completion-pass`, based on `4a8c58b` on
+`feat/enterprise-auth-and-attestation`. `main` and `origin/main` remain at
+`77f5e99`. No direct `main` edit, no push, no pull request, no merge, no tag
+and no release were performed in this pass.
+
+This pass closed the three remaining capabilities that could be finished with
+repository-local tooling only: local↔remote Git synchronization (ID-13),
+portable second-machine migration (ID-12) and a managed-KMS adapter contract
+(ENT-06). None of them is presented as live-verified.
+
+### What changed
+
+* **ID-13 local↔remote Git sync** — `connectors/sync.py`: `SyncPlan`,
+  `plan_sync`, `push_sync`, `pull_sync` and `describe_remote`. Synchronization is
+  fast-forward only; protected branches, divergence, a dirty work tree, a
+  missing remote and a non-repository path are refused with typed errors; there
+  is no force path; every completed push/pull re-verifies that local and remote
+  hashes agree, and a pull that fails mid-way is rolled back to the pre-pull
+  commit. CLI `ogx repo sync-plan|sync-push|sync-pull`.
+* **ID-12 second-machine migration** — `migration.py`: portable manifest with
+  project id, identity digest, sorted per-file config digests, the exporting
+  runtime profile and a machine-independent `manifest_hash`. Secrets, `.env`
+  files, keyrings, journals and registries are excluded by construction;
+  manifests with absolute paths, `..`, symlinks, unknown keys or digest
+  mismatches are refused; configuration is never overwritten, and host identity
+  is adopted only on an explicit `adopt_host=True` + `confirm=True` call, with
+  the previous `host.json` restored if adoption fails.
+  CLI `ogx migration export|verify|import`.
+* **ID-12 harness** — `_dev/tools/verify_second_machine.py`: builds a manifest
+  under host binding A, copies the project to a separate destination root,
+  verifies identity/config digests, proves the destination host is reported
+  `foreign_or_renamed` / `read_only`, adopts binding B and proves the
+  destination becomes writable while the project id and identity hash are
+  unchanged. It never writes to the source project and never persists raw
+  hostnames or user names.
+* **ENT-06 remote KMS adapter** — `enterprise/kms_remote.py`:
+  `RemoteKMSProvider` speaks a closed envelope-KMS schema over
+  `/v1/encrypt`, `/v1/decrypt`, `/v1/rotate`, `/v1/revoke` and `/v1/describe`
+  through an injectable transport. The default transport requires HTTPS (or
+  loopback HTTP for tests), refuses redirects, bounds response size and
+  timeouts, never logs or embeds the bearer token in errors, and re-validates
+  every returned envelope before use. This is a provider *contract*, not a live
+  managed KMS or HSM integration; no vendor SDK or credential exists here.
+* **Bindings** — new CLI commands above; no existing command changed behaviour.
+
+### Evidence executed at this commit
+
+| Check | Result |
+| --- | --- |
+| `python -m pytest tests/test_git_sync.py -q` | **18 passed**, exit 0 (277.59 s; each test builds real local bare repositories and clones) |
+| `python -m pytest tests/test_migration_manifest.py tests/test_kms_remote.py -q` | **26 passed, 1 skipped**, exit 0 (6.94 s; skip = symlink creation unavailable on this Windows host) |
+| `python -m pytest _dev/tests/test_architecture.py -q` | **18 passed**, exit 0 (89.80 s) |
+| `python -m compileall -q src tests _dev/tools` | exit 0 |
+| `python _dev/tools/verify_second_machine.py --project <tmp> --json` | exit 0, `ok: true`: export → copy → verify (`foreign_or_renamed`, `read_only`) → adopt (`verified`, writable) → identity stable |
+
+### Status changes
+
+| ID | Previous | Now | Basis |
+| --- | --- | --- | --- |
+| ID-13 | BLOCKED (no credential) | **IMPLEMENTED + TESTED offline**; live GitHub write BLOCKED_EXTERNAL | Sync engine and 18 offline E2E tests against local bare remotes; no authorized write credential |
+| ID-12 | PARTIAL (simulated) | **IMPLEMENTED + TESTED offline**; real second machine BLOCKED_EXTERNAL | Manifest engine, 13 tests, plus the five-step two-binding harness |
+| ENT-06 | TESTED (local provider) | **TESTED local + remote-adapter contract**; live managed KMS BLOCKED_EXTERNAL | `kms_remote.py` and 13 contract tests; no managed account or HSM |
+
+### Still blocked (exact missing input)
+
+`OGX_TEST_POSTGRES_URL` for live PostgreSQL (ENT-02), an authorized
+non-production OIDC/SAML tenant and MFA policy (ENT-03/EXT-02), a managed
+KMS/HSM account with key policy (ENT-06/EXT-03), a Docker daemon with a pinned
+image (ORC-13), removable USB media (ID-11), a real second machine (ID-12),
+an authorized least-privilege GitHub write token and test repository (ID-13),
+attestation trust-root ratification and key custody (ID-14/D2/EXT-14), an
+independent security reviewer (SEC-14), and release signing keys plus
+production deployment approval (REL-07/PRD-06).
 
 Classification remains: **DEVELOPMENT INCOMPLETE — PRODUCTION ACCEPTANCE
 BLOCKED**.

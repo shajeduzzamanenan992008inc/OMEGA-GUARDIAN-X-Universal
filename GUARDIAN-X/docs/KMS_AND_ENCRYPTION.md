@@ -95,10 +95,42 @@ ogx enterprise kms-rotate  --org <id> --actor-subject owner@example.com
 * Cross-tenant access is refused by the policy engine (`deny.tenant_mismatch`)
   before decryption is attempted.
 
+## 5.1 Remote KMS adapter (contract only)
+
+`src/ogx/enterprise/kms_remote.py` (`RemoteKMSProvider`) implements the same
+`KMSProvider` seam against an HTTP envelope-KMS endpoint. It is a **contract**,
+not a live integration: no managed KMS or HSM was contacted, and no vendor SDK
+or credential is required or bundled.
+
+| Operation | Endpoint | Notes |
+| --- | --- | --- |
+| `encrypt_key` | `POST /v1/encrypt` | returns a keyed envelope |
+| `decrypt_key` | `POST /v1/decrypt` | remote refusal surfaces as `RemoteKMSError` |
+| `rotate` | `POST /v1/rotate` | new key id, previous key retired |
+| `revoke` | `POST /v1/revoke` | later decrypt of that key fails closed |
+| `describe` | `POST /v1/describe` | key ids, purposes, status — never key material |
+
+Security properties enforced in code:
+
+* endpoint must be HTTPS, or loopback HTTP for tests — anything else is
+  refused before a socket is opened;
+* redirects are refused rather than followed (no SSRF pivot);
+* response bodies are size-bounded and each request has a timeout;
+* the bearer token is sent in a header, never in a URL, and is never written to
+  logs or interpolated into an exception message;
+* every returned envelope is re-validated locally (purpose/AAD binding, shape,
+  key id) before it is used or stored;
+* transport errors, timeouts and remote refusals raise typed errors; nothing
+  falls back to plaintext or to the local keyring.
+
+The transport is injectable so the whole contract is testable offline; the
+default `urllib` transport is the one shipped for real endpoints.
+
 ## 6. Evidence
 
 ```bash
 python -m pytest tests/test_crypto_kms.py -q     # 14 passed
+python -m pytest tests/test_kms_remote.py -q     # 13 passed
 python -m pytest -q                              # 1182 passed, 23 skipped
 ```
 
@@ -109,8 +141,11 @@ audit records.
 
 ## 7. Remaining gaps
 
-* A managed KMS provider (AWS KMS / GCP KMS / Azure Key Vault / Vault Transit)
-  is not integrated; only the interface exists.
+* No managed KMS or HSM was contacted: `kms_remote.py` supplies the provider
+  contract and a hardened HTTPS transport, but there is no live account, key
+  policy or HSM attestation. A vendor SDK adapter (AWS KMS / GCP KMS / Azure
+  Key Vault / Vault Transit) remains unimplemented because none of those
+  libraries or credentials exist in this environment.
 * No key-availability test (KMS outage), no escrow/recovery drill, no
   multi-region key replication.
 * Encryption in transit is delegated to the operator's TLS reverse proxy; the

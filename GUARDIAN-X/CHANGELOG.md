@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — offline local↔remote sync, portable migration and remote KMS contract
+
+- Implemented ID-13 local↔remote Git synchronization in
+  `ogx/connectors/sync.py`: fast-forward-only `plan_sync`/`push_sync`/
+  `pull_sync`, protected-branch, divergence, dirty-tree and missing-remote
+  refusal, no force path, post-operation hash verification, rollback of a
+  partially applied pull, plus `describe_remote`. New CLI commands
+  `ogx repo sync-plan`, `sync-push` and `sync-pull`. Eighteen offline tests
+  build real local bare repositories and cover conflicts, partial failure,
+  changed remote branch, duplicate operations and rollback.
+- Implemented ID-12 portable second-machine migration in `ogx/migration.py`:
+  machine-independent manifests binding project id, identity digest, sorted
+  config digests, runtime compatibility and a `manifest_hash`; secrets, `.env`,
+  keyrings, journals and registries are excluded; absolute paths, `..`,
+  symlinks, unknown keys and digest mismatches are refused; host adoption is
+  explicit and rolls back on failure. New CLI commands `ogx migration export`,
+  `verify` and `import`, plus `_dev/tools/verify_second_machine.py`, a
+  five-step two-binding harness (exit 0).
+- Implemented the ENT-06 remote KMS provider contract in
+  `ogx/enterprise/kms_remote.py`: `RemoteKMSProvider` over a closed
+  envelope-KMS HTTP schema with an injectable transport; the default transport
+  requires HTTPS (loopback HTTP for tests), refuses redirects, bounds response
+  size and timeouts, keeps the bearer token out of logs and errors, and
+  re-validates returned envelopes. No managed KMS or HSM was contacted, and
+  none is claimed.
+- Documentation: new `docs/MACHINE_MIGRATION.md`; `docs/KMS_AND_ENCRYPTION.md`
+  and `docs/LOCAL_GIT_HOST.md` gained sections for the new adapters; tracker and
+  completion report carry a dated addendum with the executed evidence.
+
 ## Unreleased — enterprise authentication and signed host attestation
 
 - Implemented ENT-03 human authentication: OIDC authorization code with PKCE

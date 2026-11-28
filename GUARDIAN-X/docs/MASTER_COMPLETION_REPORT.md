@@ -953,9 +953,81 @@ and are not counted as passes.
 | ENT-03 | IMPLEMENTED + TESTED offline | live IdP tenant and MFA policy (EXT-02); no login HTTP route shipped |
 | ID-14 | IMPLEMENTED + TESTED offline | D2 trust-root/key-custody ratification (EXT-14) |
 | ENT-02 | IMPLEMENTED; live tests skipped | `OGX_TEST_POSTGRES_URL` (EXT-01) |
-| ENT-06 | PARTIAL | managed KMS/HSM account and key policy (EXT-03) |
-| ORC-13, ID-13, ID-11, ID-12, SEC-14, REL-07/PRD-06 | unchanged | Docker/credentials/media/second host/reviewer/signing approval |
+| ENT-06 | IMPLEMENTED + TESTED offline (local provider and remote-adapter contract) | managed KMS/HSM account and key policy (EXT-03) |
+| ID-13 | IMPLEMENTED + TESTED offline (local bare remotes) | authorized GitHub write credential and test repository |
+| ID-12 | IMPLEMENTED + TESTED offline (two-binding harness) | a real second machine |
+| ORC-13, ID-11, SEC-14, REL-07/PRD-06 | unchanged | Docker daemon/pinned image, USB media, independent reviewer, signing approval |
 
 No live enterprise identity provider, managed key service or production
 deployment was contacted. **Production acceptance remains BLOCKED**, and the
 classification remains **DEVELOPMENT INCOMPLETE**.
+
+## 15. Addendum — 2026-11-28 — offline completion of ID-12, ID-13 and ENT-06
+
+**Branch:** `feat/omega-completion-pass` (base `4a8c58b`; `main` and
+`origin/main` remain `77f5e99`). No `main` edit, push, PR, merge, tag or release
+was performed.
+
+The three capabilities that previously stopped at "needs an external account"
+were completed at the code, integration and offline-test level. Each remains
+explicitly not live-verified.
+
+### 15.1 Implemented
+
+* **ID-13 local↔remote Git synchronization** — `src/ogx/connectors/sync.py`.
+  `plan_sync` computes the exact fast-forward delta without mutating anything;
+  `push_sync`/`pull_sync` refuse protected branches, divergence, a dirty work
+  tree, a missing remote and non-repository paths; there is no force option;
+  each completed operation re-verifies that the local and remote commit ids
+  agree, and a pull that fails part-way is rolled back. `describe_remote`
+  reports the resolved remote URL, upstream branch and ahead/behind counts.
+  CLI: `ogx repo sync-plan|sync-push|sync-pull`.
+* **ID-12 portable second-machine migration** — `src/ogx/migration.py`.
+  Manifests bind the project id and identity digest, sorted per-file config
+  digests, the exporting runtime profile and a machine-independent
+  `manifest_hash`. Secrets, `.env` files, keyrings, journals and registries are
+  excluded by construction. Malicious manifests (absolute paths, `..`,
+  symlinks, unknown keys, digest mismatch, wrong schema version, oversized
+  files) are refused. A runtime difference is reported as a warning, never
+  silently accepted as compatible. Import never overwrites configuration; the
+  only write it can perform is the host rebind, which requires explicit
+  `adopt_host=True` + `confirm=True` and restores the previous `host.json` if
+  adoption fails.
+  CLI: `ogx migration export|verify|import`. Harness:
+  `_dev/tools/verify_second_machine.py`.
+* **ENT-06 remote KMS adapter** — `src/ogx/enterprise/kms_remote.py`.
+  `RemoteKMSProvider` implements the existing `KMSProvider` seam over a closed
+  envelope-KMS HTTP schema (`/v1/encrypt`, `/v1/decrypt`, `/v1/rotate`,
+  `/v1/revoke`, `/v1/describe`) with an injectable transport. The default
+  transport requires HTTPS (loopback HTTP is allowed for tests), refuses
+  redirects, bounds body size and per-request timeouts, keeps the bearer token
+  out of logs and exception text, and re-validates every returned envelope.
+  This is a provider contract, not a live managed KMS or HSM integration.
+
+### 15.2 Executed evidence
+
+| Check | Result |
+| --- | --- |
+| `python -m pytest tests/test_git_sync.py -q` | **18 passed**, exit 0 (277.59 s) |
+| `python -m pytest tests/test_migration_manifest.py tests/test_kms_remote.py -q` | **26 passed, 1 skipped**, exit 0 (6.94 s) |
+| `python -m pytest _dev/tests/test_architecture.py -q` | **18 passed**, exit 0 (89.80 s) |
+| `python -m compileall -q src tests _dev/tools` | exit 0 |
+| `python _dev/tools/verify_second_machine.py --project <tmp> --json` | exit 0, `ok: true`, five steps: export, copy, verify (`foreign_or_renamed` + `read_only`), adopt (`verified` + writable), identity stable |
+
+The single skip is `tests/test_migration_manifest.py` symlink-traversal
+coverage; this Windows host cannot create symlinks without privilege
+elevation. It is not counted as a pass and must be re-run on a host that can
+create symlinks.
+
+### 15.3 Remaining genuine external dependencies
+
+Live PostgreSQL (`OGX_TEST_POSTGRES_URL`), an authorized non-production
+OIDC/SAML tenant and MFA policy, a managed KMS/HSM account, a Docker daemon
+with a pinned image, removable USB media, a real second machine, an authorized
+least-privilege GitHub write token, attestation trust-root ratification (D2),
+an independent security reviewer (SEC-14), and release signing keys plus
+production deployment approval (REL-07/PRD-06).
+
+Every remaining item is a live-verification or owner-approval step; no
+implementable capability is left unimplemented by this pass. **Production
+acceptance remains BLOCKED.**

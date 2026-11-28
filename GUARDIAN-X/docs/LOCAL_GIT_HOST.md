@@ -80,3 +80,36 @@ failed recovery.
 - Tree reads do not recurse; they surface the indicated directory.
 - No performance/runtime indicators beyond read success; large repos are still
   local but reads are bounded.
+
+## 7. Related: explicit local↔remote synchronization (ID-13)
+
+The Local Git Host adapter stays read-only. Remote synchronization is a
+separate, explicitly invoked module — `src/ogx/connectors/sync.py` — so no host
+`connect`/`metadata`/`file` call can mutate a repository or reach the network.
+
+```bash
+ogx repo sync-plan . --remote origin            # read-only delta report
+ogx repo sync-push . --remote origin --confirm
+ogx repo sync-pull . --remote origin --confirm
+```
+
+Guarantees enforced in code:
+
+- **Fast-forward only.** No `--force`, no rebase, no auto-merge; a divergent
+  history is refused with the ahead/behind counts so a human decides.
+- **Protected branches.** `main`, `master`, `trunk`, `develop` and `release`
+  are always refused for push — there is no override flag — matching the
+  repository policy that `main` is never written directly.
+- **Dirty tree refused.** Uncommitted changes are never stashed or discarded.
+- **Verified result.** After the operation the local and remote commit ids must
+  agree; otherwise the operation is reported as failed.
+- **Rollback.** A pull that fails after moving the branch is reset to the
+  pre-pull commit, so a network failure cannot leave a half-applied state.
+- **No credential handling.** Authentication is whatever the operator's Git
+  configuration already provides; the module never reads or logs tokens.
+
+Offline evidence: `tests/test_git_sync.py` — 18 passed. Each test creates real
+local bare repositories, so conflict, divergence, changed-remote-branch,
+partial-failure and rollback paths are exercised against genuine Git rather
+than a mock. Live pushes to the project repository are still
+`BLOCKED_EXTERNAL` (no authorized write credential was supplied).
