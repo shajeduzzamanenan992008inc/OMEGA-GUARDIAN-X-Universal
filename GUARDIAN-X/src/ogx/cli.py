@@ -3932,6 +3932,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     enterprise = sub.add_parser("enterprise", help="Local tenant/organization data-model preview; not a SaaS server")
     enterprise_sub = enterprise.add_subparsers(dest="enterprise_action", required=True)
+    enterprise_init = enterprise_sub.add_parser("init", help="Initialize local enterprise SQLite schema")
+    enterprise_init.set_defaults(func=cmd_enterprise)
+    enterprise_org = enterprise_sub.add_parser("org-create", help="Create a local organization and initial owner identity")
+    enterprise_org.add_argument("--slug", required=True)
+    enterprise_org.add_argument("--name", required=True)
+    enterprise_org.add_argument("--owner-subject", required=True, help="External IdP subject; no password is stored")
+    enterprise_org.set_defaults(func=cmd_enterprise)
     enterprise_project = enterprise_sub.add_parser("project-add", help="Register project within an organization")
     enterprise_project.add_argument("--org", required=True)
     enterprise_project.add_argument("--name", required=True)

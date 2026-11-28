@@ -1,0 +1,51 @@
+{
+  "advisories": [
+    "tabs have no aria-controls association",
+    "tabs use the native tab order (no roving tabindex)"
+  ],
+  "browser": "chromium",
+  "browser_version": "153.0.8010.12",
+  "checked_at": "2026-11-28T19:08:21Z",
+  "contrast": [
+    {
+      "ratio": 16.39,
+      "required": 4.5,
+      "tag": "h1",
+      "text": "OMEGA GUARDIAN X"
+    },
+    {
+      "ratio": 7.36,
+      "required": 4.5,
+      "tag": "p#product-line",
+      "text": "a11y-org \u00b7 0.8.0a1"
+    },
+    {
+      "ratio": 7.36,
+      "required": 4.5,
+      "tag": "p#token-help",
+      "text": "Tokens are held in memory only; reloadin"
+    },
+    {
+      "ratio": 7.36,
+      "required": 4.5,
+      "tag": "footer",
+      "text": "Local control plane. Authentication is s"
+    },
+    {
+      "ratio": 9.28,
+      "required": 4.5,
+      "tag": "button",
+      "text": "Overview"
+    },
+    {
+      "ratio": 10.08,
+      "required": 4.5,
+      "tag": "button",
+      "text": "Connect"
+    }
+  ],
+  "elapsed_ms": 9027.7,
+  "ok": true,
+  "problems": [],
+  "python": "3.15.2"
+}

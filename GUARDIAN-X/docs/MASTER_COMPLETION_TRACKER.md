@@ -784,3 +784,58 @@ production deployment approval (REL-07/PRD-06).
 
 Classification remains: **DEVELOPMENT INCOMPLETE — PRODUCTION ACCEPTANCE
 BLOCKED**.
+
+## Addendum — 2026-11-28 (final completion pass: CLI bootstrap wiring, accessibility, acceptance evidence)
+
+Branch `feat/final-completion-pass`, based on `main` at `98980a1`. No `main`
+edit and no push: neither was authorized in this pass.
+
+### Defect found and fixed in this pass
+
+| ID | Defect | Fix | Regression |
+| --- | --- | --- | --- |
+| UI-01 | `ogx enterprise init` and `ogx enterprise org-create` were implemented in `cmd_enterprise` (`src/ogx/cli.py`) but never registered on the argument parser. `ogx enterprise --help` listed 48 subcommands and omitted both, and `ogx enterprise org-create ...` exited 2 with an argparse "invalid choice". The documented bootstrap in `docs/INSTALLATION.md` and `docs/ENTERPRISE_AUTHENTICATION.md` could therefore not run on a fresh install, and the instruction printed by `ogx serve` (`ogx enterprise token-issue ...`) was unreachable because no organization could be created from the CLI. The drop-in CLI (`core/ogx/cli/commands/governance.py`) did register both, so the two surfaces also disagreed. | registered both subparsers with the documented flags `--slug`, `--name`, `--owner-subject` | `tests/test_cli_enterprise_wiring.py` (2 tests) |
+
+A parser audit across all 29 command groups (registered `argparse` choices
+compared with every `args.<group>_action == "..."` branch) found no other
+handled-but-unregistered action and no registered-but-unhandled action.
+
+### Evidence executed in this pass
+
+| Check | Result |
+| --- | --- |
+| Canonical suite `python -m pytest -q` | **1415 passed, 44 skipped, 119 subtests passed**, exit 0 (Windows, CPython 3.15.2, 757.57 s) |
+| Drop-in suite `PYTHONPATH=core python -m unittest discover -s _dev/tests` | **290 tests, OK (9 skipped)**, exit 0 (132.21 s) |
+| `python -m compileall -q src core tests _dev/tests` | exit 0 |
+| `python _dev/tools/sync_core_from_src.py --check` | `OK: source and drop-in structure, versions and packaging declarations agree.`, exit 0 |
+| `python -m pip wheel . --no-deps` + `tests/test_packaging_data_files.py` | exit 0; the wheel carries `ogx/enterprise/schema.sql` and initializes an enterprise store from a clean venv (**3 passed**) |
+| `python _dev/tools/repro_check.py` | 402 entries, identical SHA-256 `d20e3e3780e3b260…` on both builds, exit 0 |
+| Installed wheel in a clean venv, working directory outside the repository | `ogx 0.8.0a1`; `ogx --help`; `ogx providers list`; `ogx start <dir>` (external report under `OGX_HOME`, target read-only); `ogx serve --help` |
+| Installed-package bootstrap | `ogx enterprise init` → `org-create` → `service-account-create` → `token-issue` all exit 0; the issued token returns **200** on `/api/v1/organizations` and `/api/v1/metrics`, and **403** on `/api/v1/policy/matrix` and `/api/v1/hosts` because those scopes were not granted |
+| API surface (installed wheel) | `/health` 200, `/ready` 200 (database + schema + observability), `/` 200 with `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`; `/dashboard.css` and `/dashboard.js` served with correct content types; `/api/v1/projects` and `/api/v1/metrics` **401** with no token and **401 `invalid_token`** with a bogus token |
+| Dashboard browser E2E `python _dev/tools/verify_dashboard_e2e.py` | `ok: true`; all six views; 0 console errors, 0 page errors, 0 failed requests; 19.1 s; evidence `docs/evidence/dashboard-e2e-2026-11-28-final.json` |
+| Dashboard accessibility `python _dev/tools/verify_dashboard_accessibility.py` | `ok: true`; 0 problems; six text samples at 7.36:1–16.39:1 contrast (AA needs 4.5:1); evidence `docs/evidence/dashboard-a11y-2026-11-28.json`. Negative control: the same audit on a deliberately broken page reported 11 real defects |
+| Live GitHub host probe (read-only) `python _dev/tools/verify_github_live.py --repository shajeduzzamanenan992008inc/OMEGA-GUARDIAN-X-Universal` | exit 0; `read_only: true`; repository metadata, 12 root tree entries, branches, commits, pull requests and one bounded file read; no unsupported claim; evidence `docs/evidence/github-live-2026-11-28-final.json` |
+| CLI suites `test_cli.py`, `test_cli_universal.py`, `test_cli_patch_workflow.py`, `test_cli_enterprise_wiring.py`, `test_host_cli_lifecycle.py`, `test_identity_lifecycle_cli.py` | **40 passed, 2 skipped** (POSIX file mode, symlink), exit 0 |
+
+### Status changes
+
+| Row | Before | After | Evidence |
+| --- | --- | --- | --- |
+| UI-01 | TESTED | **VERIFIED** for the documented bootstrap | installed-wheel bootstrap run above; `tests/test_cli_enterprise_wiring.py` |
+| UI-05 | VERIFIED (browser E2E) | **VERIFIED** including the accessibility checks that are mechanically testable | dashboard E2E and accessibility evidence files above |
+| HOST-14 | BLOCKED (no credential) | **VERIFIED (read-only)**; the write lifecycle stays BLOCKED | `docs/evidence/github-live-2026-11-28-final.json` |
+
+### Still blocked (unchanged; each needs an external input)
+
+Live GitHub writes (no owner-authorized write credential for a test
+repository), PostgreSQL (`OGX_TEST_POSTGRES_URL`), a real IdP tenant for
+OIDC/SAML/MFA, a managed KMS/HSM, a Docker daemon with a pinned image (ORC-13
+sandbox execution), removable media (ID-11), a second machine (ID-12), an
+independent security reviewer (SEC-14/PRD-02), release signing and production
+deployment approval (REL-07/PRD-06), and owner ratification of D1–D12 (ID-15).
+
+Classification for this pass: **INTERNAL DEVELOPMENT COMPLETE — EXTERNAL
+ACCEPTANCE PENDING**. Overall acceptance stays **BLOCKED** until those external
+inputs exist and produce evidence. Nothing here is claimed as an independent
+security certification or as a live third-party integration.

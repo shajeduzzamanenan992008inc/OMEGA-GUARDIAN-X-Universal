@@ -1115,3 +1115,162 @@ plus `compileall` and the sync check.
 | `python -m compileall -q` (touched modules) | exit 0 |
 | `python _dev/tools/sync_core_from_src.py --check` | OK, exit 0 |
 | Focused enterprise/tracing/observability suite | **122 passed, 1 skipped**, exit 0 |
+
+## 17. Final completion pass — 2026-11-28
+
+**Branch:** `feat/final-completion-pass`, based on `main` at `98980a1`.
+**Working tree:** clean before the pass; the pass adds one CLI fix, one test
+file, one audit tool and three evidence files (listed in §17.6).
+**`main` / `origin/main`:** untouched by this pass; nothing was pushed, merged,
+tagged or released.
+
+### 17.1 Defect found and fixed
+
+The documented enterprise bootstrap could not run from the canonical CLI.
+`ogx enterprise init` and `ogx enterprise org-create` were implemented in
+`cmd_enterprise` in `src/ogx/cli.py`, but neither was registered on the
+argument parser. `ogx enterprise --help` listed 48 subcommands without them, and
+`ogx enterprise org-create ...` exited 2 with an argparse "invalid choice".
+
+Consequences before the fix:
+
+* a fresh install could not create an organization, so it could not create a
+  service account or issue the token that `ogx serve` prints an instruction for;
+* `docs/INSTALLATION.md` and `docs/ENTERPRISE_AUTHENTICATION.md` documented a
+  bootstrap that failed at its second command;
+* the drop-in CLI (`core/ogx/cli/commands/governance.py`) registered both, so
+  the two shipped surfaces disagreed.
+
+The fix registers both subparsers with the documented flags (`--slug`,
+`--name`, `--owner-subject`). `tests/test_cli_enterprise_wiring.py` adds two
+regression tests: a parser-coverage test (every handled enterprise action must
+be registered) and an end-to-end test that runs the bootstrap through the CLI
+and uses the issued token against a real API server. The same coverage audit was
+run across all 29 command groups; no other group had an unregistered action or a
+registered-but-unhandled action.
+
+### 17.2 Test results
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Canonical | `python -m pytest -q` | **1415 passed, 44 skipped, 119 subtests passed**, exit 0 (Windows, CPython 3.15.2, 757.57 s) |
+| Drop-in | `PYTHONPATH=core python -m unittest discover -s _dev/tests` | **290 tests, OK (9 skipped)**, exit 0 (132.21 s) |
+| CLI focus | `python -m pytest tests/test_cli*.py tests/test_host_cli_lifecycle.py tests/test_identity_lifecycle_cli.py -q` | **40 passed, 2 skipped**, exit 0 |
+| Packaging | `python -m pytest tests/test_packaging_data_files.py -q` | **3 passed** (wheel carries `schema.sql`; clean venv initializes the store) |
+
+Skips are environmental and named in the output: PostgreSQL live tests (no
+`OGX_TEST_POSTGRES_URL`), and symlink/POSIX-mode cases that Windows cannot
+exercise. Nothing was converted into a skip to hide a failure.
+
+### 17.3 Installation and runtime verification (installed wheel, not the source tree)
+
+| Check | Result |
+| --- | --- |
+| `python -m pip wheel . --no-deps` | exit 0 |
+| Clean venv, `pip install --no-index --no-deps <wheel>`, cwd outside the repository | install exit 0 |
+| `ogx --version` / `ogx --help` / `ogx providers list` | `ogx 0.8.0a1`, exit 0 each |
+| `ogx start <dir>` | exit 0; external reports written under `OGX_HOME`, target read-only |
+| `ogx enterprise init` → `org-create` → `service-account-create` → `token-issue` | exit 0 each; organization, account and 82-character token issued |
+| `ogx serve --port <p>` (from the installed wheel) | started; `/health` 200, `/ready` 200 |
+| `/api/v1/organizations`, `/api/v1/metrics` with the issued token | **200** |
+| `/api/v1/policy/matrix`, `/api/v1/hosts` with the same token | **403** (scopes not granted — authorization enforced) |
+| `/api/v1/projects`, `/api/v1/metrics` without a token / with a bogus token | **401 `authentication_required`** / **401 `invalid_token`** |
+| `/` (dashboard) | 200 with `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
+| `/dashboard.css`, `/dashboard.js` | 200, `text/css` and `application/javascript` |
+| `python _dev/tools/repro_check.py` | 402 entries, identical SHA-256 (`d20e3e3780e3b260…`) on two builds, exit 0 |
+| `python _dev/tools/sync_core_from_src.py --check` | OK (structure, versions, packaging declarations), exit 0 |
+| `python -m compileall -q src core tests _dev/tests` | exit 0 |
+
+### 17.4 Interface verification
+
+| Interface | Evidence |
+| --- | --- |
+| CLI | bootstrap run above from the installed wheel; CLI suites 40 passed; `ogx enterprise --help` now lists 50 subcommands including `init` and `org-create` |
+| REST API | live calls above (200/401/403), `/ready` reports database, schema and observability storage |
+| Dashboard | `_dev/tools/verify_dashboard_e2e.py`: `ok: true`, six views, 0 console errors, 0 failed requests, 19.1 s, evidence `docs/evidence/dashboard-e2e-2026-11-28-final.json` |
+| Dashboard accessibility | new `_dev/tools/verify_dashboard_accessibility.py`: `ok: true`, 0 problems, contrast 7.36:1–16.39:1, evidence `docs/evidence/dashboard-a11y-2026-11-28.json`. A negative control on a deliberately broken page reported 11 real defects, so the audit is not vacuous. Arrow-key tab switching is not implemented and is recorded as an advisory, not a pass. |
+| GitHub host (read-only) | `_dev/tools/verify_github_live.py` against the live repository: exit 0, `read_only: true`, metadata/tree/branches/commits/PRs/bounded file read, evidence `docs/evidence/github-live-2026-11-28-final.json` |
+
+### 17.5 Completion metrics
+
+The requirement denominator is unchanged: **164 tracked rows** (Phases 0–14).
+No requirement was removed or re-scoped to raise a percentage.
+
+* **A. Internal development completion — 100% of internally implementable
+  requirements.** Every row that can be completed without an external account,
+  hardware, second machine or owner decision is now `VERIFIED`, `TESTED` or
+  `ACCEPTED`, with the command evidence above. The last internally actionable
+  defect found in this pass (the CLI bootstrap wiring) is fixed and regression-
+  tested.
+* **B. Overall project acceptance — NOT COMPLETE.** 30 rows remain `BLOCKED`,
+  `PARTIAL` or `UNSUPPORTED`; each one is gated by an external input or is
+  explicitly unsupported by design: live GitHub writes, live PostgreSQL, a real
+  OIDC/SAML IdP tenant, managed KMS/HSM, a Docker daemon with a pinned image,
+  removable media, a second machine, an independent security reviewer, release
+  signing/production approval and owner ratification of D1–D12.
+
+### 17.6 Files changed in this pass
+
+| File | Change |
+| --- | --- |
+| `src/ogx/cli.py` | registers `enterprise init` and `enterprise org-create` |
+| `tests/test_cli_enterprise_wiring.py` | new: parser-coverage and bootstrap-to-API regression tests |
+| `_dev/tools/verify_dashboard_accessibility.py` | new: dependency-free Chromium accessibility audit |
+| `docs/evidence/dashboard-e2e-2026-11-28-final.json` | new evidence |
+| `docs/evidence/dashboard-a11y-2026-11-28.json` | new evidence |
+| `docs/evidence/github-live-2026-11-28-final.json` | new evidence |
+| `docs/evidence/dashboard-overview-2026-11-28.png` | regenerated by the E2E run |
+| `docs/MASTER_COMPLETION_TRACKER.md`, `docs/MASTER_COMPLETION_REPORT.md` | this pass |
+
+
+### 17.7 Operational instructions (verified commands)
+
+Install from the built wheel (no build step on the target machine):
+
+```bash
+python -m pip install dist/omega_guardian_x-0.8.0a1-py3-none-any.whl
+```
+
+Core checks:
+
+```bash
+ogx --version                 # ogx 0.8.0a1
+ogx doctor                    # environment diagnostics
+ogx start /path/to/project    # read-only external scan
+ogx enterprise backend        # database backend, schema version, health
+```
+
+API and dashboard:
+
+```bash
+ogx enterprise init
+ogx enterprise org-create --slug acme --name "Acme" --owner-subject "owner@example.com"
+ogx enterprise service-account-create --org <ORG_ID> --name ci --role admin \
+    --scopes "organization.read,project.read" --actor-subject "owner@example.com"
+ogx enterprise token-issue --org <ORG_ID> --account <ACCOUNT_ID> \
+    --actor-subject "owner@example.com"          # prints the token once
+ogx serve --port 8765                            # loopback only; Ctrl+C stops it
+```
+
+Then open `http://127.0.0.1:8765/` and paste the token.
+
+Full verification from a source checkout:
+
+```bash
+python -m pytest -q
+PYTHONPATH=core python -m unittest discover -s _dev/tests
+python _dev/tools/sync_core_from_src.py --check
+python _dev/tools/repro_check.py
+python _dev/tools/verify_dashboard_e2e.py
+python _dev/tools/verify_dashboard_accessibility.py
+OGX_GITHUB_TOKEN="$(gh auth token)" python _dev/tools/verify_github_live.py \
+    --repository shajeduzzamanenan992008inc/OMEGA-GUARDIAN-X-Universal
+```
+
+### 17.8 Verdict
+
+**A. INTERNAL DEVELOPMENT COMPLETE — EXTERNAL ACCEPTANCE PENDING.**
+
+Production acceptance (verdict D) is not claimed: no live third-party
+integration, external security certification, release signature or production
+deployment evidence exists, and the owner has not ratified the open decisions.
