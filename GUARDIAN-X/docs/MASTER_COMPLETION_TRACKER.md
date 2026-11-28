@@ -185,7 +185,7 @@ any live provider API call with credentials, release signing.
 | ORC-11 | Audit correlation | workflow ID mirrored to hash-chained audit | audit assertions | TESTED |
 | ORC-12 | Crash recovery after killed process | run lease + stale-claim reset of only the interrupted stage | killed-subprocess test (`os._exit(17)`), lease expiry, resume to success | VERIFIED |
 | ORC-15 | Bounded run does not strand the workflow | `max_stages` releases the lease and returns to `created` | `test_max_stages_releases_the_claim_and_resumes` | TESTED |
-| ORC-13 | Real edit+test end-to-end | requires patch plan + Docker + image | — | BLOCKED |
+| ORC-13 | Real edit+test end-to-end | `sandbox.py` implements the container runner: immutable `repo@sha256:<digest>` image required, `--network none`, read-only root, `--cap-drop ALL`, `no-new-privileges`, pids/memory (swap disabled)/CPU limits, timeout, secret-excluding snapshot, bounded output, forced removal on timeout and a `sandbox_plan()` capability probe. `orchestrator.py::stage_test` runs the `test` stage through it and **fails closed** (`sandbox_unavailable` / `missing_sandbox_image` / `missing_test_command`) rather than running project code unsandboxed. CLI `ogx sandbox`. **Live container execution remains BLOCKED_EXTERNAL** (no Docker daemon or pinned image locally). | `tests/test_sandbox_isolation.py` (38 passed, 1 skipped: symlink unavailable); `tests/test_orchestrator.py` (14) | IMPLEMENTED + TESTED offline (policy/isolation + fail-closed wiring); live container BLOCKED_EXTERNAL |
 | ORC-14 | CLI create/run/status/approve/cancel/retry/events | `ogx workflow ...` | `tests/test_cli_patch_workflow.py` | TESTED |
 
 ## Phase 7 — Agent and plugin runtime

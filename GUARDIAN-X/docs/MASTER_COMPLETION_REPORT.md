@@ -956,7 +956,8 @@ and are not counted as passes.
 | ENT-06 | IMPLEMENTED + TESTED offline (local provider and remote-adapter contract) | managed KMS/HSM account and key policy (EXT-03) |
 | ID-13 | IMPLEMENTED + TESTED offline (local bare remotes) | authorized GitHub write credential and test repository |
 | ID-12 | IMPLEMENTED + TESTED offline (two-binding harness) | a real second machine |
-| ORC-13, ID-11, SEC-14, REL-07/PRD-06 | unchanged | Docker daemon/pinned image, USB media, independent reviewer, signing approval |
+| ORC-13 | reconciled in this addendum | `sandbox.py` + `orchestrator.py::stage_test` implement the pinned-image, network-none, read-only, cap-dropped, resource-limited container runner and fail closed without Docker; `tests/test_sandbox_isolation.py` 38 passed. Only a live container run is blocked — see §15.4. |
+| ID-11, SEC-14, REL-07/PRD-06 | unchanged | USB media, independent reviewer, signing approval |
 
 No live enterprise identity provider, managed key service or production
 deployment was contacted. **Production acceptance remains BLOCKED**, and the
@@ -1013,11 +1014,16 @@ explicitly not live-verified.
 | `python -m pytest _dev/tests/test_architecture.py -q` | **18 passed**, exit 0 (89.80 s) |
 | `python -m compileall -q src tests _dev/tools` | exit 0 |
 | `python _dev/tools/verify_second_machine.py --project <tmp> --json` | exit 0, `ok: true`, five steps: export, copy, verify (`foreign_or_renamed` + `read_only`), adopt (`verified` + writable), identity stable |
+| Canonical `python -m pytest -q` (whole repository) | **1406 passed, 44 skipped, 119 subtests**, exit 0 (517.91 s) |
+| `python -m pytest tests/test_sandbox_isolation.py -q` | **38 passed, 1 skipped**, exit 0 |
+| `python _dev/tools/sync_core_from_src.py --check` | OK, exit 0 (versions and packaging agree) |
+| `python -m pytest tests/test_cli.py -q` | **13 passed, 2 skipped**, exit 0 (Windows-only skips) |
 
-The single skip is `tests/test_migration_manifest.py` symlink-traversal
-coverage; this Windows host cannot create symlinks without privilege
-elevation. It is not counted as a pass and must be re-run on a host that can
-create symlinks.
+The canonical run's 44 skips are the 43 pre-existing platform/environment
+gates plus one new `tests/test_migration_manifest.py` symlink-traversal case;
+the focused sandbox skip is another Windows symlink check. Skips are never
+counted as passes and must be re-run on a host that can create symlinks or that
+provides the named external service.
 
 ### 15.3 Remaining genuine external dependencies
 
@@ -1031,3 +1037,34 @@ production deployment approval (REL-07/PRD-06).
 Every remaining item is a live-verification or owner-approval step; no
 implementable capability is left unimplemented by this pass. **Production
 acceptance remains BLOCKED.**
+
+
+### 15.4 ORC-13 reconciliation — the sandbox runner was already implemented
+
+The tracker still carried ORC-13 as `BLOCKED` because a *live* container run has
+never been performed here. Reading the code showed the capability itself is
+complete, so the row was corrected rather than left misleading:
+
+* `src/ogx/sandbox.py` requires an immutable `repo@sha256:<64-hex>` image,
+  forces `--network none`, a read-only container root, `--cap-drop ALL`,
+  `no-new-privileges`, a pids limit, memory limits with swap disabled
+  (`--memory-swap` equals `--memory`), CPU limits, an IPC mode of `none`, no
+  Docker socket, a snapshot that excludes VCS/metadata/credential paths,
+  bounded output, a hard timeout and forced container removal on both timeout
+  and client termination. `sandbox_plan()` reports the policy and whether a
+  Docker binary exists at all.
+* `src/ogx/orchestrator.py::stage_test` runs the workflow's `test` stage through
+  that runner and **fails closed**: `missing_test_command`,
+  `missing_sandbox_image` and `sandbox_unavailable` are distinct failures, so
+  the workflow never executes project code unsandboxed as a fallback.
+* `src/ogx/cli.py` exposes `ogx sandbox`; `src/ogx/plugins/runner.py` uses the
+  same runner for plugin execution.
+
+Evidence: `tests/test_sandbox_isolation.py` **38 passed, 1 skipped** (Windows
+symlink), `tests/test_orchestrator.py` 14 passed, and the full suite above.
+
+What remains is only the external step: a reachable Docker daemon and a pinned
+image, after which the same workflow must be run once end-to-end
+(`ogx workflow create … --test-command … --sandbox-image repo@sha256:…`). That
+live run is `BLOCKED_EXTERNAL`; the implementation, isolation policy and
+fail-closed wiring are `TESTED` offline.
