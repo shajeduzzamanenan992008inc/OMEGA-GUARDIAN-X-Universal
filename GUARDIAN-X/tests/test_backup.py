@@ -6,6 +6,7 @@ database that is then queried through :class:`EnterpriseStore`.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -99,9 +100,13 @@ def test_encrypted_backup_round_trip_and_tamper_detection(store, tmp_path):
     lines = artifact.read_text(encoding="utf-8").splitlines()
     header = json.loads(lines[0])
     chunk = json.loads(lines[1])
-    sealed = bytearray(chunk["ciphertext"].encode("ascii"))
-    sealed[-2] = ord("A") if sealed[-2] != ord("A") else ord("B")
-    chunk["ciphertext"] = sealed.decode("ascii")
+    # Flip a real ciphertext byte. Mutating a base64 *character* is not
+    # equivalent: for some lengths the last character only carries padding
+    # bits that a decoder discards, so the sealed bytes stay identical and the
+    # AEAD tag still verifies.
+    sealed = bytearray(base64.b64decode(chunk["ciphertext"], validate=True))
+    sealed[0] ^= 0x01
+    chunk["ciphertext"] = base64.b64encode(bytes(sealed)).decode("ascii")
     lines[1] = json.dumps(chunk, sort_keys=True)
     artifact.write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert header["chunks"] >= 1
