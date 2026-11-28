@@ -297,7 +297,13 @@ def test_api_exports_spans_to_loopback_collector(tmp_path, receiver, monkeypatch
         assert _get(base, "/api/v1/meta") == 200
         exporter = context.tracer.exporter
         assert isinstance(exporter, HttpOTLPExporter)
-        assert exporter.flush(timeout=5)
+        # The span is ended after the response is written, so the queue can be
+        # empty for a moment when the client returns. Wait for the exporter's
+        # real loopback delivery instead of assuming that ordering.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not _requests(receiver):
+            assert exporter.flush(timeout=0.5)
+            time.sleep(0.01)
         requests = _requests(receiver)
         assert requests and requests[-1]["path"] == "/v1/traces"
         payload = requests[-1]["json"]

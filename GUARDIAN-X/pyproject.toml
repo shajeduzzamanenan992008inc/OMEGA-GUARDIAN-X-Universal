@@ -30,6 +30,12 @@ dependencies = []
 # Opt-in production database driver. The base install remains stdlib-only.
 # psycopg 3 is the recommended driver; the code also accepts psycopg2.
 postgres = ["psycopg[binary]>=3.2,<4"]
+# OIDC/SAML/MFA and signed host attestations validate signatures with the
+# maintained `cryptography` package; importing ogx still does not need it.
+auth = ["cryptography>=42,<51"]
+# SAML adds XML parsing plus exclusive-C14N; lxml is imported lazily only by
+# the SAML service provider.
+saml = ["cryptography>=42,<51", "lxml>=5,<7"]
 
 [project.scripts]
 ogx = "ogx.cli:main"

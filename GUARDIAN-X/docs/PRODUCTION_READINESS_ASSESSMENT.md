@@ -44,7 +44,7 @@ Single points of failure: the workstation (all local state), the SQLite file
 
 | Area | Current state | Gap | Severity | Owner | Exit criteria |
 | --- | --- | --- | --- | --- | --- |
-| Authentication (ENT-03) | service tokens only; no human login | no OIDC/SAML/MFA, sessions, logout, CSRF for cookie flows | **Critical** for multi-user production | Platform owner + IdP admin | validated OIDC flow with issuer/audience/nonce/PKCE, JWKS rotation, MFA policy, session revocation, replay tests |
+| Authentication (ENT-03) | OIDC RP, SAML SP, sessions and TOTP MFA implemented and offline-tested; service tokens for machines. No approved IdP or login HTTP route is configured | live IdP verification, MFA enforcement policy, logout cookie policy and CSRF handling for a browser login route | **External acceptance** for multi-user production | Platform owner + IdP admin | validated live OIDC/SAML flow, JWKS rotation, MFA policy, session revocation, replay tests |
 | Persistence (ENT-02) | SQLite, WAL, single writer | no PostgreSQL, migrations framework, pool, multi-node concurrency | **High** | Backend owner | storage abstraction + PG schema/migrations, concurrent claim tests, backup/restore on PG |
 | Authorization (ENT-04/UI-06) | implemented matrix + service scopes + tenant binding | no custom-role authoring; no UI beyond the dashboard's role-aware reads | Medium | Security owner | policy extension API, deny-parity tests across every surface, break-glass runbook |
 | Tenant isolation (ENT-05) | tenant column on every query + policy tenant check | service identity lifecycle lacks rotation automation; no deletion/retention flow | High | Backend owner | scheduled rotation, tenant deletion/retention with audit proof |
@@ -83,14 +83,15 @@ Single points of failure: the workstation (all local state), the SQLite file
 | --- | --- | --- |
 | Single developer workstation (local only) | usable today | none for local read/scan/patch with review; CLI only |
 | Single team server (API + dashboard + SQLite) | **no** | SSO, TLS/HA deployment, observability, backup/DR, independent review |
-| Multi-tenant SaaS | **no** | PostgreSQL, SSO/MFA, managed KMS, tenant lifecycle, capacity evidence, HA |
+| Multi-tenant SaaS | **no** | live PostgreSQL, provider-verified SSO/MFA, managed KMS, tenant lifecycle, capacity evidence, HA |
 
 ## 5. Verdict
 
-Development work is materially advanced (canonical suite 1182 passed / 23
-skipped; drop-in 289 OK), but production acceptance remains blocked by the
-**Critical** rows above: no human authentication, no independent security
-review, and no live evidence for the sandbox/hosts/providers that the product
-advertises. The honest classification remains **DEVELOPMENT INCOMPLETE —
+Development work is materially advanced (canonical suite 1362 passed / 43
+skipped; drop-in 290 OK), but production acceptance remains blocked by the
+**Critical** rows above: no provider-verified human authentication, no
+independent security review, and no live evidence for the sandbox/hosts/
+providers that the product advertises. The honest classification remains
+**DEVELOPMENT INCOMPLETE —
 IMPLEMENTATION REMAINS** until those rows are closed or explicitly descoped by
 the owner.

@@ -900,3 +900,62 @@ key custody (ENT-06), live sandbox/host verification and independent review are
 product requirements that are still unimplemented or unverified. Production
 acceptance is additionally blocked on owner decisions, infrastructure and an
 independent reviewer. No 100%, COMPLETE or PRODUCTION READY claim is made.
+
+## 14. Addendum — 2026-11-28 — enterprise authentication and host attestation
+
+**Branch:** `feat/enterprise-auth-and-attestation`, based on `main` at
+`a191445`. This addendum supersedes §13.3 only for ENT-03 and ID-14; the rest of
+§13 remains the earlier pass's record.
+
+### 14.1 What was implemented
+
+* **ENT-03** — OIDC relying party (authorization code, PKCE S256, strict
+  discovery, asymmetric JWS, `kid` JWKS with throttled rotation, state/nonce
+  replay rejection, audience/azp/time/max-age validation, `at_hash`, strict
+  JSON, no token-supplied keys, login throttling, secret-free audit); SAML 2.0
+  HTTP-POST SP (pinned IdP certificate, exclusive-C14N XMLDSig, RSA-SHA256/384/
+  512, SHA-256/384/512, DTD/XXE refusal, audience/destination/recipient/
+  conditions/InResponseTo/RelayState checks, one-time assertion ids, encrypted
+  assertions refused); interactive sessions (hashed tokens, idle + absolute
+  expiry, revoke one/all, 0600 bounded store); TOTP MFA (RFC 4226/6238, ±1
+  window, replay counter, KMS-sealed seed, scrypt single-use recovery codes,
+  off/admins/all policy). API bearer auth accepts `ogxss.` session tokens.
+* **ID-14** — versioned Ed25519 host attestations over canonical JSON binding
+  project id/digest, host id/binding, runtime facts and sorted per-file
+  SHA-256 measurements; key rotation/retirement/revocation; explicit trust
+  export/load; expiry/future/max-age and nonce replay checks; traversal and
+  symlink refusal; CLI `attestation-key-init|key-rotate|key-revoke|trust-export|
+  create|verify`; threat model in `docs/ATTESTATION_THREAT_MODEL.md`.
+* **CLI/packaging/docs** — `oidc-discover`, `mfa-*`, `session-*`, `saml-verify`;
+  extras `auth` and `saml`; `docs/ENTERPRISE_AUTHENTICATION.md`; tracker, index
+  and stale status rows reconciled.
+
+### 14.2 Executed evidence
+
+| Check | Result |
+| --- | --- |
+| Canonical `pytest` | **1362 passed, 43 skipped, 119 subtests**, exit 0 |
+| Enterprise auth suite (OIDC/SAML/sessions/MFA/attestation) | **88 passed, 3 skipped**, exit 0 |
+| API suite incl. session accept/revoke | **16 passed**, exit 0 |
+| Architecture contract | **18 tests, OK**, exit 0, includes lazy-extras enforcement |
+| Drop-in suite | **290 tests, OK (9 skipped)**, exit 0 |
+| Sync check + `compileall` | both exit 0 |
+
+The 3 focused skips are Windows symlink-creation checks in the session store;
+the 43 canonical skips are platform/environment gated (Windows symlinks,
+PostgreSQL live URL, Docker, Kubernetes, SSH, Codespaces, backup platform cases)
+and are not counted as passes.
+
+### 14.3 Status and limits
+
+| Requirement | Status | Remaining gate |
+| --- | --- | --- |
+| ENT-03 | IMPLEMENTED + TESTED offline | live IdP tenant and MFA policy (EXT-02); no login HTTP route shipped |
+| ID-14 | IMPLEMENTED + TESTED offline | D2 trust-root/key-custody ratification (EXT-14) |
+| ENT-02 | IMPLEMENTED; live tests skipped | `OGX_TEST_POSTGRES_URL` (EXT-01) |
+| ENT-06 | PARTIAL | managed KMS/HSM account and key policy (EXT-03) |
+| ORC-13, ID-13, ID-11, ID-12, SEC-14, REL-07/PRD-06 | unchanged | Docker/credentials/media/second host/reviewer/signing approval |
+
+No live enterprise identity provider, managed key service or production
+deployment was contacted. **Production acceptance remains BLOCKED**, and the
+classification remains **DEVELOPMENT INCOMPLETE**.

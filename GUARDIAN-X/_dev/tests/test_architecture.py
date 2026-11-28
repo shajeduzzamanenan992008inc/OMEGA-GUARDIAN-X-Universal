@@ -301,14 +301,39 @@ class ArchitectureTests(unittest.TestCase):
         self.assertEqual(foreign, set())
 
     def test_src_uses_only_the_standard_library(self):
+        """Importing ogx (the base install) must not require a third-party package.
+
+        Optional capabilities (``postgres``, ``auth``, ``saml``) are imported
+        lazily inside the functions that need them and are declared as extras;
+        the next test checks that pairing so this promise cannot silently decay.
+        """
+        stdlib = set(sys.stdlib_module_names)
+        foreign = set()
+        for path in _python_files(SRC):
+            for level, module, _names in _toplevel_imports(path):
+                top = module.split(".")[0]
+                if level == 0 and top and top != "ogx" and top not in stdlib and top != "__future__":
+                    foreign.add((path.relative_to(SRC).as_posix(), top))
+        self.assertEqual(foreign, set(), f"third-party runtime imports: {sorted(foreign)[:10]}")
+
+    def test_optional_runtime_imports_are_declared_extras(self):
+        """Every lazily imported third-party runtime module must be an extra."""
         stdlib = set(sys.stdlib_module_names)
         foreign = set()
         for path in _python_files(SRC):
             for level, module, _names in _imports(path):
                 top = module.split(".")[0]
                 if level == 0 and top and top != "ogx" and top not in stdlib and top != "__future__":
-                    foreign.add((path.relative_to(SRC).as_posix(), top))
-        self.assertEqual(foreign, set(), f"third-party runtime imports: {sorted(foreign)[:10]}")
+                    foreign.add(top)
+        pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        declared = set()
+        for requirements in pyproject["project"].get("optional-dependencies", {}).values():
+            for requirement in requirements:
+                name = re.split(r"[\[<>=!~; ]", requirement, maxsplit=1)[0]
+                declared.add(name.lower().replace("_", "-"))
+        missing = {name.lower().replace("_", "-") for name in foreign} - declared
+        self.assertEqual(missing, set(),
+                         f"optional third-party imports without an extra: {sorted(missing)}")
 
     # ---------------------------------------------------------------- versions
     def test_version_sources_agree(self):

@@ -11,6 +11,7 @@ import pytest
 from ogx.enterprise.backup import (
     BackupError,
     create_backup,
+    list_backups,
     prune_backups,
     recover_restore,
     restore_backup,
@@ -215,7 +216,10 @@ def test_prune_refuses_when_no_retained_backup_verifies(store, tmp_path):
     backups = tmp_path / "backups"
     for _ in range(2):
         create_backup(instance, backups)
-    newest = sorted(backups.glob("*.sqlite3"))[-1]
+    # Prune ranks by manifest created_at/backup_id, not by artifact filename;
+    # tamper exactly the artifact it would retain so the test cannot depend on
+    # same-second filename ordering.
+    newest = pathlib.Path(list_backups(backups)[0]["path"])
     raw = bytearray(newest.read_bytes())
     raw[-1] ^= 0xFF
     newest.write_bytes(bytes(raw))

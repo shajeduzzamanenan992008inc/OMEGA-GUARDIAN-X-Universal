@@ -12,8 +12,8 @@
 
 ## Production blockers
 
-1. PostgreSQL schema migrations, backup/restore and disaster recovery tests.
-2. OIDC/SAML integration, MFA, service identities, session security and server-side authorization middleware.
+1. PostgreSQL schema migrations, backup/restore and disaster recovery tests against a real server.
+2. Provider-verified OIDC/SAML integration (the relying-party/SP, sessions and TOTP MFA are implemented and offline-tested; a live IdP tenant and MFA policy are external), plus the login HTTP route and session cookie policy.
 3. Per-tenant encryption boundaries, key management, rotation, data residency and customer-controlled retention/deletion.
 4. Multi-node job queues, idempotency, rate limiting, quotas and concurrency controls.
 5. API gateway, TLS configuration, observability, alerting and incident response.

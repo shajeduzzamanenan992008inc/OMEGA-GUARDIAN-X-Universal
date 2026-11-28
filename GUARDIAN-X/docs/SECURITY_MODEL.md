@@ -218,10 +218,14 @@ These are described in documentation only and must not be claimed as enforced:
 - Full OS-level isolation on Windows without Docker.
 - Seccomp profile management and network allowlisting inside the sandbox.
 - Immutable (WORM) or externally anchored audit storage.
-- Live enterprise SSO/MFA (ENT-03), PostgreSQL persistence (ENT-02) and a
-  managed/HSM-backed KMS. RBAC (ENT-04), tenant-scoped service identities
-  (ENT-05) and envelope encryption with a local test key provider (ENT-06)
-  *are* implemented and tested; see `docs/ENTERPRISE_API_AND_AUTHZ.md` and
+- A *live* enterprise IdP integration and enforced MFA policy (ENT-03): the
+  OIDC relying party, SAML SP, sessions and TOTP MFA are implemented and
+  offline-tested against local fixtures only; see
+  `docs/ENTERPRISE_AUTHENTICATION.md`.
+- PostgreSQL persistence on a real server (ENT-02) and a managed/HSM-backed
+  KMS (ENT-06). RBAC (ENT-04), tenant-scoped service identities (ENT-05) and
+  envelope encryption with a local test key provider *are* implemented and
+  tested; see `docs/ENTERPRISE_API_AND_AUTHZ.md` and
   `docs/KMS_AND_ENCRYPTION.md`.
 
 ### Maintenance rule

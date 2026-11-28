@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — enterprise authentication and signed host attestation
+
+- Implemented ENT-03 human authentication: OIDC authorization code with PKCE
+  S256, strict JWKS/issuer/audience/nonce validation, single-use state; SAML
+  2.0 HTTP-POST SP with pinned-certificate XMLDSig; hashed interactive sessions
+  with idle and absolute expiry plus revocation; RFC 6238 TOTP MFA with
+  KMS-sealed seeds, scrypt recovery codes and off/admins/all policy. The REST
+  API now accepts `ogxss.` session tokens and advertises
+  `interactive_sessions: true`. New CLI groups: `oidc-discover`, `mfa-*`,
+  `session-*`, `saml-verify`. Optional extras `auth` and `saml` keep the base
+  install stdlib-only; the architecture suite now enforces that lazy imports
+  match declared extras. Docs: `docs/ENTERPRISE_AUTHENTICATION.md`.
+- Implemented ID-14 signed host attestation: canonical Ed25519 documents
+  binding project, host, runtime and per-file measurements, key
+  rotation/revocation, explicit trust stores, expiry and nonce replay checks,
+  traversal/symlink refusal and CLI create/verify. Docs:
+  `docs/ATTESTATION_THREAT_MODEL.md`; trust-root ratification remains D2.
+- Added `docs/MASTER_COMPLETION_TRACKER.md` and `MASTER_COMPLETION_REPORT.md`
+  addenda; reconciled stale ENT-02/ENT-03/ID-14 rows. Live IdP, PostgreSQL,
+  KMS and attestation trust policy remain external/owner gates.
+
 ## Unreleased — production acceptance verification
 
 - Added `ServiceIdentityManager.rotate_token` and `ogx enterprise token-rotate`:

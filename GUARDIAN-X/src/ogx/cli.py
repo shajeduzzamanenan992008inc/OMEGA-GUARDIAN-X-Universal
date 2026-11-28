@@ -49,6 +49,19 @@ from .enterprise.backup_signing import HmacSigningProvider
 from .enterprise.service_identity import ServiceIdentityManager
 from .enterprise.approvals import ApprovalManager
 from .enterprise.governance import framework_document
+from .enterprise.attestation import (
+    AttestationKeyring,
+    ReplayCache,
+    create_attestation,
+    load_attestation,
+    load_trust_store,
+    verify_attestation,
+)
+from .enterprise.mfa import MfaService
+from .enterprise.oidc import OidcConfig
+from .enterprise.saml import SamlConfig, SamlServiceProvider
+from .enterprise.sessions import SessionStore
+from .pap.host_identity import load_or_create_host_identity
 from .osv import audit_components
 from .triage import build_debug_report, render_test_plan
 from .impact import analyze_impact
@@ -2654,6 +2667,101 @@ def cmd_enterprise(args: argparse.Namespace) -> int:
         elif args.enterprise_action == "signing-key-rotate":
             key_id = HmacSigningProvider().rotate()
             _json_print({"rotated": True, "active_key_id": key_id})
+        elif args.enterprise_action == "mfa-enroll":
+            enrollment = MfaService().enroll(args.subject)
+            if args.json:
+                _json_print({
+                    "subject": args.subject,
+                    "secret": enrollment.secret,
+                    "otpauth_uri": enrollment.otpauth_uri,
+                    "warning": "This seed is shown once; confirm it with mfa-confirm.",
+                })
+            else:
+                print(enrollment.secret)
+                print(enrollment.otpauth_uri, file=sys.stderr)
+        elif args.enterprise_action == "mfa-confirm":
+            codes = MfaService().confirm(args.subject, args.code)
+            _json_print({"activated": True, "recovery_codes": codes})
+        elif args.enterprise_action == "mfa-status":
+            _json_print(MfaService().status(args.subject).to_dict())
+        elif args.enterprise_action == "mfa-verify":
+            _json_print({"valid": MfaService().verify(args.subject, args.code)})
+        elif args.enterprise_action == "mfa-disable":
+            _json_print({"disabled": MfaService().disable(args.subject)})
+        elif args.enterprise_action == "session-list":
+            _json_print(SessionStore().list_sessions(args.subject))
+        elif args.enterprise_action == "session-revoke-all":
+            _json_print({"revoked": SessionStore().revoke_all(args.subject)})
+        elif args.enterprise_action == "oidc-discover":
+            config = OidcConfig.from_discovery(
+                args.issuer, args.client_id, args.redirect_uri)
+            _json_print({
+                "issuer": config.issuer,
+                "authorization_endpoint": config.authorization_endpoint,
+                "token_endpoint": config.token_endpoint,
+                "jwks_uri": config.jwks_uri,
+                "end_session_endpoint": config.end_session_endpoint,
+                "algorithms": list(config.algorithms),
+                "scopes": list(config.scopes),
+                "note": "Discovery only; no token was requested and no secret is printed.",
+            })
+        elif args.enterprise_action == "attestation-keys":
+            _json_print(AttestationKeyring(args.key_directory).describe())
+        elif args.enterprise_action == "attestation-key-init":
+            _json_print({"created": True,
+                         "key_id": AttestationKeyring(args.key_directory).create_key()})
+        elif args.enterprise_action == "attestation-key-rotate":
+            _json_print({"rotated": True,
+                         "active_key_id": AttestationKeyring(args.key_directory).rotate()})
+        elif args.enterprise_action == "attestation-key-revoke":
+            AttestationKeyring(args.key_directory).revoke(args.key_id)
+            _json_print({"revoked": True, "key_id": args.key_id})
+        elif args.enterprise_action == "attestation-trust-export":
+            trust = AttestationKeyring(args.key_directory).export_trust()
+            if args.out:
+                Path(args.out).write_text(json.dumps(trust, indent=2), encoding="utf-8")
+                print(args.out)
+            else:
+                _json_print(trust)
+        elif args.enterprise_action == "attestation-create":
+            files = [item.strip() for item in (args.files or "").split(",") if item.strip()]
+            if not files:
+                raise ValueError("At least one --files entry is required.")
+            document = create_attestation(
+                project_root=args.root, project_id=args.project_id,
+                host=load_or_create_host_identity(),
+                keyring=AttestationKeyring(args.key_directory),
+                files=files, ttl_seconds=args.ttl, nonce=args.nonce,
+            )
+            if args.out:
+                Path(args.out).write_text(json.dumps(document, indent=2), encoding="utf-8")
+                print(args.out)
+            else:
+                _json_print(document)
+        elif args.enterprise_action == "attestation-verify":
+            trust = (load_trust_store(args.trusted_keys)
+                     if args.trusted_keys else AttestationKeyring(args.key_directory))
+            report = verify_attestation(
+                load_attestation(args.file), trust=trust,
+                project_root=args.root,
+                expected_project_id=args.project_id,
+                expected_host_id=args.host_id,
+                replay_cache=ReplayCache(args.replay_cache) if args.replay_cache else None,
+            )
+            _json_print(report)
+        elif args.enterprise_action == "saml-verify":
+            config_payload = json.loads(Path(args.config).read_text(encoding="utf-8"))
+            certificate_file = config_payload.pop("idp_certificate_file", None)
+            if certificate_file:
+                config_payload["idp_certificate_pem"] = Path(
+                    certificate_file).read_text(encoding="utf-8")
+            provider = SamlServiceProvider(SamlConfig(**config_payload))
+            if args.response == "-":
+                raw_response = sys.stdin.read()
+            else:
+                raw_response = Path(args.response).read_text(encoding="utf-8")
+            _json_print(provider.complete_login(
+                raw_response.strip(), relay_state=args.relay_state).to_dict())
         return 0
     except (OSError, ValueError, RuntimeError, PermissionError) as exc:
         print(f"Enterprise data operation failed: {exc}", file=sys.stderr); return 2
@@ -3937,6 +4045,111 @@ def build_parser() -> argparse.ArgumentParser:
     enterprise_backup_prune.add_argument("--destination")
     enterprise_backup_prune.add_argument("--keep", type=int, default=5)
     enterprise_backup_prune.set_defaults(func=cmd_enterprise)
+
+    enterprise_mfa_enroll = enterprise_sub.add_parser(
+        "mfa-enroll", help="Start TOTP enrollment for a subject (seed shown once)")
+    enterprise_mfa_enroll.add_argument("--subject", required=True)
+    enterprise_mfa_enroll.add_argument("--json", action="store_true")
+    enterprise_mfa_enroll.set_defaults(func=cmd_enterprise)
+
+    enterprise_mfa_confirm = enterprise_sub.add_parser(
+        "mfa-confirm", help="Activate TOTP and print single-use recovery codes once")
+    enterprise_mfa_confirm.add_argument("--subject", required=True)
+    enterprise_mfa_confirm.add_argument("--code", required=True)
+    enterprise_mfa_confirm.set_defaults(func=cmd_enterprise)
+
+    enterprise_mfa_status = enterprise_sub.add_parser(
+        "mfa-status", help="Show MFA state for a subject (no secrets)")
+    enterprise_mfa_status.add_argument("--subject", required=True)
+    enterprise_mfa_status.set_defaults(func=cmd_enterprise)
+
+    enterprise_mfa_verify = enterprise_sub.add_parser(
+        "mfa-verify", help="Verify a TOTP code with replay protection")
+    enterprise_mfa_verify.add_argument("--subject", required=True)
+    enterprise_mfa_verify.add_argument("--code", required=True)
+    enterprise_mfa_verify.set_defaults(func=cmd_enterprise)
+
+    enterprise_mfa_disable = enterprise_sub.add_parser(
+        "mfa-disable", help="Deactivate MFA and erase the stored seed")
+    enterprise_mfa_disable.add_argument("--subject", required=True)
+    enterprise_mfa_disable.set_defaults(func=cmd_enterprise)
+
+    enterprise_session_list = enterprise_sub.add_parser(
+        "session-list", help="List interactive sessions (never shows tokens)")
+    enterprise_session_list.add_argument("--subject")
+    enterprise_session_list.set_defaults(func=cmd_enterprise)
+
+    enterprise_session_revoke = enterprise_sub.add_parser(
+        "session-revoke-all", help="Revoke every session for a subject")
+    enterprise_session_revoke.add_argument("--subject", required=True)
+    enterprise_session_revoke.set_defaults(func=cmd_enterprise)
+
+    enterprise_oidc_discover = enterprise_sub.add_parser(
+        "oidc-discover", help="Validate an OIDC issuer via discovery (read-only)")
+    enterprise_oidc_discover.add_argument("--issuer", required=True)
+    enterprise_oidc_discover.add_argument("--client-id", required=True)
+    enterprise_oidc_discover.add_argument("--redirect-uri", required=True)
+    enterprise_oidc_discover.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_keys = enterprise_sub.add_parser(
+        "attestation-keys", help="Describe host-attestation signing keys (no secrets)")
+    enterprise_att_keys.add_argument("--key-directory")
+    enterprise_att_keys.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_key_init = enterprise_sub.add_parser(
+        "attestation-key-init", help="Create an Ed25519 host-attestation key")
+    enterprise_att_key_init.add_argument("--key-directory")
+    enterprise_att_key_init.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_key_rotate = enterprise_sub.add_parser(
+        "attestation-key-rotate", help="Rotate the active attestation key")
+    enterprise_att_key_rotate.add_argument("--key-directory")
+    enterprise_att_key_rotate.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_key_revoke = enterprise_sub.add_parser(
+        "attestation-key-revoke", help="Revoke an attestation key (stops verification)")
+    enterprise_att_key_revoke.add_argument("--key-id", required=True)
+    enterprise_att_key_revoke.add_argument("--key-directory")
+    enterprise_att_key_revoke.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_trust = enterprise_sub.add_parser(
+        "attestation-trust-export", help="Export public trust keys for verifiers")
+    enterprise_att_trust.add_argument("--key-directory")
+    enterprise_att_trust.add_argument("--out")
+    enterprise_att_trust.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_create = enterprise_sub.add_parser(
+        "attestation-create", help="Measure project files and sign a host attestation")
+    enterprise_att_create.add_argument("--root", default=".")
+    enterprise_att_create.add_argument("--project-id", required=True)
+    enterprise_att_create.add_argument(
+        "--files", required=True,
+        help="Comma-separated project-relative file paths to measure")
+    enterprise_att_create.add_argument("--ttl", type=int, default=900)
+    enterprise_att_create.add_argument("--nonce")
+    enterprise_att_create.add_argument("--key-directory")
+    enterprise_att_create.add_argument("--out")
+    enterprise_att_create.set_defaults(func=cmd_enterprise)
+
+    enterprise_att_verify = enterprise_sub.add_parser(
+        "attestation-verify", help="Verify a signed host attestation")
+    enterprise_att_verify.add_argument("--file", required=True)
+    enterprise_att_verify.add_argument("--root")
+    enterprise_att_verify.add_argument("--project-id")
+    enterprise_att_verify.add_argument("--host-id")
+    enterprise_att_verify.add_argument("--trusted-keys")
+    enterprise_att_verify.add_argument("--key-directory")
+    enterprise_att_verify.add_argument("--replay-cache")
+    enterprise_att_verify.set_defaults(func=cmd_enterprise)
+
+    enterprise_saml_verify = enterprise_sub.add_parser(
+        "saml-verify", help="Validate a SAML HTTP-POST response against pinned IdP config")
+    enterprise_saml_verify.add_argument("--config", required=True,
+                                        help="JSON SAML SP configuration file")
+    enterprise_saml_verify.add_argument("--response", required=True,
+                                        help="File containing the base64 SAMLResponse, or '-' for stdin")
+    enterprise_saml_verify.add_argument("--relay-state")
+    enterprise_saml_verify.set_defaults(func=cmd_enterprise)
 
     authz = sub.add_parser("authz", help="Show and evaluate the shared authorization policy")
     authz_sub = authz.add_subparsers(dest="authz_action", required=True)

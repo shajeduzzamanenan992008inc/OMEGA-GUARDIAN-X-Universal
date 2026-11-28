@@ -17,6 +17,7 @@ from ogx.api.server import (
 )
 from ogx.enterprise.authz import Action, PolicyEngine
 from ogx.enterprise.service_identity import ServiceIdentityManager
+from ogx.enterprise.sessions import SessionStore
 from ogx.enterprise.store import EnterpriseStore
 
 ADMIN_SCOPES = [
@@ -94,6 +95,7 @@ def test_health_readiness_and_meta_are_public(api):
     assert payload["api_version"] == "v1"
     assert payload["authentication"]["scheme"] == "Bearer"
     assert payload["authentication"]["human_sso"] is False
+    assert payload["authentication"]["interactive_sessions"] is True
     assert headers["cache-control"] == "no-store"
 
 
@@ -109,6 +111,25 @@ def test_authentication_is_required(api):
     assert status == 401
     assert payload["error"]["code"] == "invalid_token"
     assert "b" * 43 not in json.dumps(payload)
+
+
+def test_interactive_session_token_authenticates_and_revokes(api):
+    sessions = SessionStore()
+    session = sessions.create(
+        "alice@example.com", tenant_id=api["org"]["organization_id"],
+        roles=("admin",), auth_method="oidc", mfa_verified=True,
+        display_name="Alice",
+    )
+    status, payload, _, _ = _request(
+        api["base"], "GET", "/api/v1/organizations", token=session.token)
+    assert status == 200 and payload["total"] == 1
+    assert payload["items"][0]["slug"] == "acme"
+
+    sessions.revoke(session.token)
+    status, payload, _, _ = _request(
+        api["base"], "GET", "/api/v1/organizations", token=session.token)
+    assert status == 401
+    assert payload["error"]["code"] == "invalid_token"
 
 
 def test_organization_and_project_lifecycle(api):

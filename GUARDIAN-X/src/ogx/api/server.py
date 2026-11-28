@@ -48,6 +48,7 @@ from ..enterprise.authz import (
     Resource,
 )
 from ..enterprise.service_identity import InvalidToken, ServiceIdentityManager
+from ..enterprise.sessions import SessionError, SessionStore
 from ..enterprise.store import EnterpriseStore
 from . import dashboard
 from .observability import Metrics, route_label
@@ -151,6 +152,7 @@ class ApiContext:
     store: EnterpriseStore
     policy: PolicyEngine | None = None
     identities: ServiceIdentityManager | None = None
+    sessions: SessionStore | None = None
     version: str = __version__
     rate_limit: int = DEFAULT_RATE_LIMIT
     rate_window: float = DEFAULT_RATE_WINDOW
@@ -165,6 +167,8 @@ class ApiContext:
             self.policy = self.store.policy
         if self.identities is None:
             self.identities = ServiceIdentityManager(self.store, self.policy)
+        if self.sessions is None:
+            self.sessions = SessionStore()
         self.limiter = _RateLimiter(self.rate_limit, self.rate_window)
         if self.metrics_storage is None:
             self.metrics_storage = InMemoryMetricsStorage()
@@ -506,8 +510,12 @@ class _Handler(BaseHTTPRequestHandler):
             "api_version": API_VERSION,
             "authentication": {
                 "scheme": "Bearer",
-                "kind": "service_identity",
+                "kind": "service_identity_or_interactive_session",
+                # No IdP is configured in this process; OIDC/SAML login is a
+                # library capability that an operator must wire to an approved
+                # provider. Session tokens, once issued, are accepted here.
                 "human_sso": False,
+                "interactive_sessions": True,
             },
             "limits": {
                 "max_body_bytes": MAX_BODY_BYTES,
@@ -539,11 +547,27 @@ class _Handler(BaseHTTPRequestHandler):
         if not allowed:
             raise ApiError(429, "rate_limited", "Too many requests for this token.",
                            headers={"Retry-After": str(int(retry_after) + 1)})
+        value = token.strip()
         try:
-            return self.context.identities.authenticate(token.strip())
-        except InvalidToken as exc:
-            raise ApiError(401, "invalid_token", "Bearer token is invalid, expired or revoked.",
-                           headers={"WWW-Authenticate": 'Bearer realm="ogx"'}) from exc
+            return self.context.identities.authenticate(value)
+        except InvalidToken:
+            pass
+        if value.startswith("ogxss."):
+            try:
+                session = self.context.sessions.resolve(value)
+            except SessionError as exc:
+                raise ApiError(401, "invalid_token",
+                               "Session token is invalid, expired or revoked.",
+                               headers={"WWW-Authenticate": 'Bearer realm="ogx"'}) from exc
+            return Principal(
+                subject=session.subject,
+                kind="user",
+                roles=session.roles,
+                tenant_id=session.tenant_id,
+                display_name=session.display_name,
+            )
+        raise ApiError(401, "invalid_token", "Bearer token is invalid, expired or revoked.",
+                       headers={"WWW-Authenticate": 'Bearer realm="ogx"'})
 
     def _authorize(self, principal: Principal, action: Action, tenant_id: str | None = None,
                    *, kind: str = "organization", resource_id: str | None = None) -> None:

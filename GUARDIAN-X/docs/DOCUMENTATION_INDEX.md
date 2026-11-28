@@ -37,9 +37,11 @@ reports were classified but not re-verified line by line against current code.
 | `docs/BACKUP_AND_RESTORE.md` | ENT-10 | new; matches code and restore tests |
 | `docs/HOST_CLOUD_WORKSPACE.md` | HOST-11 | new; matches code, live step marked BLOCKED |
 | `docs/HOST_ARCHITECTURE.md` | host adapters and status | stale rows corrected (see §3) |
-| `docs/SECURITY_MODEL.md` | threat model, controls | TB-11/TB-12 and T-21..T-28 added; ENT claim corrected |
-| `docs/MASTER_COMPLETION_TRACKER.md` | requirement status | 2026-11-28 addendum added |
-| `docs/MASTER_COMPLETION_REPORT.md` | completion report | 2026-11-28 addendum added |
+| `docs/SECURITY_MODEL.md` | threat model, controls | TB-11/TB-12 and T-21..T-28 added; ENT claim corrected; ENT-03 offline-vs-live distinction |
+| `docs/ENTERPRISE_AUTHENTICATION.md` | ENT-03 OIDC/SAML/sessions/MFA, threat controls and exact live-IdP prerequisite | new; matches code; live IdP marked external |
+| `docs/ATTESTATION_THREAT_MODEL.md` | ID-14 signed host attestation format, trust policy and threats | new; mechanism matches code; trust root unratified |
+| `docs/MASTER_COMPLETION_TRACKER.md` | requirement status | 2026-11-28 enterprise-auth/attestation addendum; matrix rows reconciled |
+| `docs/MASTER_COMPLETION_REPORT.md` | completion report | 2026-11-28 enterprise-auth/attestation addendum |
 | `docs/PRODUCTION_READINESS_ASSESSMENT.md` | PRD-01 gap matrix | new; source-derived |
 | `docs/POSTGRESQL_BACKEND.md` | ENT-02 opt-in PostgreSQL store, migrations and queue semantics | matches `enterprise/database.py`; live server step marked BLOCKED |
 | `docs/OWNER_DECISIONS_AND_EXTERNAL_PREREQUISITES.md` | D1–D12 and every external blocker with minimum owner action | new; source- and environment-derived |
@@ -81,10 +83,17 @@ documentation.
 | `docs/HOST_ARCHITECTURE.md` | "GitHub Codespaces, Gitpod, Kubernetes — DESCRIPTOR_ONLY" | split: Kubernetes adapter implemented (HOST-10), Codespaces adapter implemented (HOST-11, mocked), Gitpod remains descriptor |
 | `docs/HOST_ARCHITECTURE.md` | adapter tree listed only `local_filesystem, local_git, github` | tree now lists ssh, docker, kubernetes, cloud and provider adapters |
 | `docs/SECURITY_MODEL.md` | "Live enterprise SSO/MFA, real tenant isolation and KMS-backed encryption (ENT-02..06 remain not started)" | corrected: RBAC, tenant-scoped service identities and local-KMS envelope encryption are implemented and tested; SSO (ENT-03), PostgreSQL (ENT-02) and a managed KMS remain open |
+| `docs/SECURITY_MODEL.md`, `docs/ENTERPRISE_READINESS.md` | "Live enterprise SSO/MFA" left no room for the now-implemented offline OIDC/SAML/MFA libraries | added the implemented-and-tested-offline vs live-IdP distinction; live SSO is still external |
+| `docs/MASTER_COMPLETION_TRACKER.md` | ENT-02 "SQLite only / UNSUPPORTED", ENT-03 "subject strings only / UNSUPPORTED", ID-14 "not implemented" | reconciled with the opt-in PostgreSQL backend, the implemented OIDC/SAML/session/MFA modules and the Ed25519 attestation mechanism; live/owner gates remain explicit |
+| `docs/ENTERPRISE_API_AND_AUTHZ.md` | "OIDC/SAML/MFA, interactive sessions not implemented" | corrected: libraries and session-token API authentication are implemented; no IdP is configured |
+| `docs/PRODUCTION_READINESS_ASSESSMENT.md` | ENT-03 row said "service tokens only; no human login" | corrected to implemented-offline + live-IdP external acceptance gate |
+| `docs/DOCUMENTATION_INDEX.md` | verification command block reported an older 1182-test run | updated to the current executed run (see §4) |
 | `docs/SECURITY_MODEL.md` | threat model stopped at T-20 / TB-10 | added TB-11 (API + service tokens), TB-12 (key store), T-21..T-28 |
 
-Claims checked and found correct: the stdlib-only promise
-(`test_architecture.test_src_uses_only_the_standard_library`), canonical/drop-in
+Claims checked and found correct: the module-scope stdlib-only promise plus the
+new lazy-optional-extras contract
+(`test_architecture.test_src_uses_only_the_standard_library` and
+`test_optional_runtime_imports_are_declared_extras`), canonical/drop-in
 split (`sync_core_from_src.py --check`), the `ogx patch|workflow|host|release|
 sandbox` command surface, and the "no OS-level isolation claim" statement.
 
@@ -94,7 +103,8 @@ sandbox` command surface, and the "no OS-level isolation claim" statement.
 ogx --help ; ogx host --help ; ogx enterprise --help ; ogx authz --help
 ogx serve --help ; ogx patch --help ; ogx workflow --help
 python _dev/tools/sync_core_from_src.py --check     # OK
-python -m pytest -q                                 # 1182 passed, 23 skipped
+python -m pytest -q                                 # executed 2026-11-28 on this branch
+                                                    # 1362 passed, 43 skipped, 119 subtests
 ```
 
 Every path referenced by the new documents exists in the tree

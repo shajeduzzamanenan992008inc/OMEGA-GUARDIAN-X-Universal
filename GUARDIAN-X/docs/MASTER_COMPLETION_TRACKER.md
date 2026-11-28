@@ -116,7 +116,7 @@ any live provider API call with credentials, release signing.
 | ID-11 | USB/removable relocation | same engine: copy to a differently named mount path preserves PID/identity hash, remount at a new path is detected as a duplicate identity (not a silent fork), no absolute drive path is treated as identity. **Real removable media run remains BLOCKED.** | `tests/test_relocation_media_edges.py` (9 passed) | PARTIAL (simulated; physical BLOCKED) |
 | ID-12 | Machine-to-machine migration | identity import/adoption primitives (`adopt_host_identity`, identity schema vectors) and a copy-relocation fixture that keeps the PID, carries no hostname, and reports host-local differences. **Second-machine run remains BLOCKED** (single machine). | `tests/test_identity_vectors.py`, `tests/test_identity_lineage.py`, `tests/test_relocation_media_edges.py` | PARTIAL (simulated; second machine BLOCKED) |
 | ID-13 | Local ↔ GitHub end-to-end identity | registry linking and duplicate detection logic only; no authorized least-privilege credential was supplied, so remote registration/link/clone/reconcile could not be exercised. | — | BLOCKED (no credential) |
-| ID-14 | Signed identity attestation | not implemented (D2 recommendation: optional later) | — | UNSUPPORTED |
+| ID-14 | Signed identity attestation | `enterprise/attestation.py`: versioned Ed25519 attestations binding project, host, runtime and file measurements; key rotation/revocation, explicit trust store, expiry/nonce replay protection and CLI create/verify. Owner trust policy is unratified. | `tests/test_attestation.py`; `docs/ATTESTATION_THREAT_MODEL.md` | IMPLEMENTED + TESTED offline; trust policy OWNER_APPROVAL_REQUIRED (D2/EXT-14) |
 | ID-15 | Owner ratification of D1–D12 | recommendations documented only | §Decision register | BLOCKED |
 
 ## Phase 3 — Universal host engine
@@ -204,14 +204,14 @@ any live provider API call with credentials, release signing.
 | ID | Requirement | Implementation | Evidence | Status |
 | --- | --- | --- | --- | --- |
 | ENT-01 | Local tenant/organization model | `enterprise/store.py` SQLite | `test_enterprise_governance.py` | TESTED |
-| ENT-02 | PostgreSQL and migrations | SQLite only | — | UNSUPPORTED |
-| ENT-03 | OIDC/SAML/MFA | subject strings only, not authenticated | `docs/ENTERPRISE_READINESS.md` | UNSUPPORTED |
+| ENT-02 | PostgreSQL and migrations | Opt-in PostgreSQL store, durable queue and migrations (`enterprise/database.py`, `docs/POSTGRESQL_BACKEND.md`); default remains SQLite. Live server verification needs `OGX_TEST_POSTGRES_URL` and 15 live tests skip without it. | `tests/test_postgres_backend.py` | IMPLEMENTED; LIVE BLOCKED_EXTERNAL (EXT-01) |
+| ENT-03 | OIDC/SAML/MFA | `oidc.py` (code+PKCE, JWKS, discovery), `saml.py` (HTTP-POST SP, pinned XMLDSig), `sessions.py` (idle+absolute expiry, revocation) and `mfa.py` (RFC 6238 TOTP, scrypt recovery codes, policy); API accepts `ogxss.` session tokens. No IdP configured and no live verification. | `tests/test_oidc.py`, `tests/test_saml.py`, `tests/test_sessions.py`, `tests/test_mfa.py`, `tests/test_api.py`; `docs/ENTERPRISE_AUTHENTICATION.md` | IMPLEMENTED + TESTED offline; LIVE BLOCKED_EXTERNAL (EXT-02) |
 | ENT-04 | RBAC | `src/ogx/enterprise/authz.py`: 5-role/29-action matrix, deny-by-default, explicit-deny precedence, tenant binding and `require()` enforcement shared by CLI, API, dashboard and store helpers; custom-role authoring is not implemented. | `tests/test_authz.py` (16), `tests/test_api.py`, `_dev/tests/test_architecture.py` | TESTED (no custom roles) |
-| ENT-05 | Service identities and tenant isolation | `enterprise/service_identity.py` + store tables: tenant-scoped accounts, role∩scope bearer tokens (SHA-256 at rest, bounded expiry, revocation, account disablement), `organization_id` predicate on every scoped query and object-level policy checks. Automated token rotation is not implemented. | `tests/test_enterprise_identity.py` (11), `tests/test_api.py` tenant cases | TESTED (manual rotation) |
+| ENT-05 | Service identities and tenant isolation | `enterprise/service_identity.py` + store tables: tenant-scoped accounts, role∩scope bearer tokens (SHA-256 at rest, bounded expiry, revocation, account disablement), `organization_id` predicate on every scoped query and object-level policy checks. Operator-driven rotation is implemented; scheduling is not. | `tests/test_enterprise_identity.py` (20), `tests/test_api.py` tenant cases | TESTED (operator rotation) |
 | ENT-06 | Encryption, KMS, rotation | `enterprise/crypto.py`: RFC 8439 ChaCha20-Poly1305 in portable Python, `KMSProvider` seam, local 0600 keyring with rotation/revocation, purpose/AAD-bound envelopes; `enterprise/secrets.py` tenant vault with audited read/write/rotate. No managed KMS or HSM; pure-Python AEAD is not constant-time. | `tests/test_crypto_kms.py` (14) incl. RFC vectors, rotation, revocation, tenant binding, role denial | TESTED (local provider; managed KMS BLOCKED) |
 | ENT-07 | Job queue/workers/DLQ | `src/ogx/jobs.py`: durable SQLite queue with `BEGIN IMMEDIATE` claim, bounded pending+leased capacity, dedupe keys, attempt budget, exponential backoff, lease reaping, dead-letter state with approval-gated requeue, redacted errors and a bounded worker loop. A PostgreSQL-backed deployment is still absent (ENT-02). | `tests/test_jobs.py` (14 passed): capacity rejection, dedupe, backoff, DLQ, lease loss, concurrent claims. | TESTED (SQLite backend; Postgres BLOCKED) |
-| ENT-08 | Durable REST API | `src/ogx/api/server.py`: `v1` over loopback HTTP with bearer service auth, policy-checked tenant routes, 64 KiB body cap, JSON-only writes, bounded offset pagination, idempotency keys, per-token rate limiting, request ids, uniform error schema, no CORS, and a generated OpenAPI 3.1 document at `/api/v1/openapi.json` (`src/ogx/api/openapi.py`) built from the same constants the router uses. No deprecation policy document, HA deployment or TLS termination. | `tests/test_api.py` (17) over a real loopback socket, `tests/test_observability.py` (OpenAPI + metrics) | TESTED |
-| ENT-09 | Monitoring/metrics/tracing | `src/ogx/api/observability.py`: thread-safe bounded registry (per-route counts/errors/duration, status codes, public error-code counters, in-flight gauge, uptime) at `/api/v1/metrics` as JSON or Prometheus text; `/ready` now reports `database` and `schema` checks separately with 503 on failure; correlation id on every response, error and log line. Metrics are per-process and in-memory: no persistence, tracing, alerting or retention configuration. | `tests/test_observability.py` (8) over a real loopback socket | PARTIAL (metrics/probes/error taxonomy TESTED; persistence, tracing, alerts NOT_STARTED) |
+| ENT-08 | Durable REST API | `src/ogx/api/server.py`: `v1` over loopback HTTP with bearer service auth, policy-checked tenant routes, 64 KiB body cap, JSON-only writes, bounded offset pagination, idempotency keys, per-token rate limiting, request ids, uniform error schema, no CORS, and a generated OpenAPI 3.1 document at `/api/v1/openapi.json` (`src/ogx/api/openapi.py`) built from the same constants the router uses. No deprecation policy document, HA deployment or TLS termination. | `tests/test_api.py` (16) over a real loopback socket, `tests/test_observability.py` (OpenAPI + metrics) | TESTED |
+| ENT-09 | Monitoring/metrics/tracing | `src/ogx/api/observability.py`: thread-safe bounded registry (per-route counts/errors/duration, status codes, public error-code counters, in-flight gauge, uptime) at `/api/v1/metrics` as JSON or Prometheus text; `/ready` now reports `database` and `schema` checks separately with 503 on failure; correlation id on every response, error and log line. Metrics are per-process with optional SQLite persistence; OTLP/HTTP tracing and signed alert webhooks are implemented and tested. No live collector or receiver is verified and retention is operator-configured. | `tests/test_observability.py`, `tests/test_tracing_alerts.py` over real loopback sockets | PARTIAL (metrics, persistence, tracing and webhook signing TESTED; live delivery BLOCKED_EXTERNAL) |
 | ENT-10 | Backup/restore/DR | `src/ogx/enterprise/backup.py` + `backup_signing.py`: online consistent snapshot, integrity proof, strict versioned manifest schema, SHA-256 artifact digest, optional chunked AEAD sealing, optional HMAC-SHA256 manifest signature through a `SigningProvider` boundary with rotation/revocation, path-safe verified atomic restore with journal-based crash recovery and `.pre-restore` rollback, and retention that refuses to prune when no retained backup verifies. PostgreSQL PITR, off-site/immutable storage, asymmetric/KMS signing, RPO/RTO targets and DR drills are not implemented. | `tests/test_backup.py` (6 passed, 1 skipped) + `tests/test_backup_security.py` (11) | PARTIAL (SQLite cycle + signing TESTED; PostgreSQL/DR/KMS signing BLOCKED) |
 
 ## Phase 9 — Interfaces
@@ -613,7 +613,7 @@ no `LICENSE` file was touched and repository visibility was not changed.
 | ID-12 | PARTIAL | PARTIAL | Single machine; second-machine run still BLOCKED |
 | TST-11 | BLOCKED | PARTIAL | Cross-volume executed; removable-media cases remain |
 | HOST-14 | BLOCKED | **VERIFIED (read-only)** | Live read-only GitHub session recorded in `docs/evidence/github-live-2026-11-28.json`; write lifecycle remains BLOCKED |
-| ENT-02 | UNSUPPORTED | IMPLEMENTED | Opt-in PostgreSQL store/queue and migrations; 4 live tests skip without `OGX_TEST_POSTGRES_URL` |
+| ENT-02 | UNSUPPORTED | IMPLEMENTED | Opt-in PostgreSQL store/queue and migrations; 15 live tests skip without `OGX_TEST_POSTGRES_URL` |
 | ENT-09 | PARTIAL | PARTIAL | Metrics persistence, W3C tracing/OTLP exporter and signed alert webhooks implemented and tested; no live collector or receiver |
 | UI-05 | IMPLEMENTED | **VERIFIED for browser E2E** | Chromium 153 E2E with CSP/401/sign-out checks and screenshots; accessibility audit not run |
 | ENT-05 | TESTED (manual rotation) | TESTED (rotation implemented) | Operator-driven rotation API/CLI and tests; scheduling not implemented |
@@ -632,3 +632,76 @@ production infrastructure. See
 
 Classification for this commit: **DEVELOPMENT INCOMPLETE — PRODUCTION
 ACCEPTANCE BLOCKED**.
+
+## Addendum — 2026-11-28 — enterprise authentication and host attestation
+
+**Branch:** `feat/enterprise-auth-and-attestation` (based on `main` at
+`a191445`, which includes the prior branch work merged through PR #32).
+
+This pass implemented the two remaining product capabilities that did not
+require an external account: human authentication (ENT-03) and signed host
+attestation (ID-14). Neither is presented as live-verified.
+
+### What changed
+
+* **ENT-03 OIDC** — `enterprise/oidc.py`: authorization-code flow with PKCE
+  S256 only, single-use state/nonce, strict discovery, allow-listed asymmetric
+  JWS (RS/ES/EdDSA), `kid` JWKS with bounded cache and throttled refresh,
+  exact issuer/audience/azp/exp/iat/nbf/max-age checks, `at_hash`, strict JSON,
+  no token-supplied keys, no back-channel redirects, login throttling and
+  secret-free audit events. Optional `auth` extra (`cryptography`).
+* **ENT-03 SAML** — `enterprise/saml.py`: HTTP-POST SP with pinned IdP
+  certificate, single enveloped XMLDSig over Response or Assertion, exclusive
+  C14N, RSA-SHA256/384/512, SHA-256/384/512 digests, DTD/entity refusal,
+  audience/destination/recipient/conditions/correlation checks, one-time
+  assertion ids, encrypted-assertion refusal and deflated AuthnRequests.
+* **ENT-03 sessions** — `enterprise/sessions.py`: `ogxss.` tokens stored as
+  SHA-256, idle and absolute expiry, immediate single/all revocation, bounded
+  0600 store; REST API `_authenticate` now accepts session tokens and maps them
+  to user principals.
+* **ENT-03 MFA** — `enterprise/mfa.py`: RFC 4226/6238 TOTP, ±1 step window,
+  strict replay counters, KMS-sealed seeds, scrypt-hashed single-use recovery
+  codes, off/admins/all policy and lockout integration.
+* **ID-14 attestation** — `enterprise/attestation.py`: canonical Ed25519
+  attestations binding project id/digest, host id/binding, runtime facts and
+  per-file SHA-256 measurements; rotation/retirement/revocation, explicit trust
+  store, expiry/future/max-age and nonce replay checks, traversal/symlink
+  refusal, CLI create/verify/trust export and a threat model.
+* **Bindings** — new CLI commands `oidc-discover`, `mfa-*`, `session-*`,
+  `saml-verify`, `attestation-*`; `pyproject.toml` extras `auth` and `saml`.
+* **Architecture contract** — the stdlib-only promise now checks module-scope
+  imports and separately requires every lazy third-party import to be declared
+  as an optional extra.
+
+### Evidence executed at this commit
+
+| Check | Result |
+| --- | --- |
+| `python -m pytest -q` | **1362 passed, 43 skipped, 119 subtests passed**, exit 0 (Windows, CPython 3.15.2) |
+| `python -m pytest tests/test_oidc.py tests/test_saml.py tests/test_sessions.py tests/test_mfa.py tests/test_attestation.py -q` | **88 passed, 3 skipped** (symlink creation unavailable on this Windows host) |
+| `python -m pytest tests/test_api.py -q` | **16 passed**, including session-token accept/revoke |
+| `PYTHONPATH=core python -m unittest _dev.tests.test_architecture` | **18 tests, OK**, including the new lazy-extras contract |
+| `PYTHONPATH=core python -m unittest discover -s _dev/tests` | **Ran 290 tests, OK (9 skipped)**, exit 0 |
+| `python _dev/tools/sync_core_from_src.py --check` | OK, exit 0 |
+| `python -m compileall -q src/ogx core/ogx` | exit 0 |
+
+### Status changes
+
+| ID | Previous | Now | Basis |
+| --- | --- | --- | --- |
+| ENT-03 | UNSUPPORTED | **IMPLEMENTED + TESTED offline**; live IdP still BLOCKED_EXTERNAL | OIDC/SAML/session/MFA modules and local test IdP/signed assertions; no approved IdP account |
+| ID-14 | UNSUPPORTED | **IMPLEMENTED + TESTED offline**; trust policy OWNER_APPROVAL_REQUIRED | Ed25519 attestation mechanism, tests and threat model; D2 remains unratified |
+| ENT-05 | TESTED (manual rotation) | TESTED (operator rotation) | `token-rotate` and tests from the prior commit |
+| ENT-02 | UNSUPPORTED (matrix row) | IMPLEMENTED; LIVE BLOCKED_EXTERNAL | Reconciled with the existing PostgreSQL implementation and skipped live tests |
+
+### Still blocked (exact missing input)
+
+An authorized non-production IdP tenant and MFA policy (EXT-02), owner
+ratification of the attestation trust root and key custody (D2/EXT-14),
+PostgreSQL URL, managed KMS/HSM, Docker/Kubernetes/SSH/Codespaces targets,
+GitHub write credential, USB media, second machine, independent reviewer,
+release signing/publication and production RPO/RTO. No completion claim is
+made for any of them.
+
+Classification remains: **DEVELOPMENT INCOMPLETE — PRODUCTION ACCEPTANCE
+BLOCKED**.

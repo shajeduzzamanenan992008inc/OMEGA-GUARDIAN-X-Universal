@@ -530,7 +530,7 @@ The request guard is intended as a defence-in-depth component. It is not a manag
 
 ### Governance identity boundary
 
-Governance RBAC identities are not authenticated in the local prototype. Do not treat a local role or identity string as proof of an authenticated enterprise user.
+Governance RBAC identities passed on the CLI are not authenticated by themselves. OIDC/SAML login, interactive sessions and TOTP MFA are implemented and tested offline (see `docs/ENTERPRISE_AUTHENTICATION.md`), but no identity provider is bundled or configured; until an operator wires one, do not treat a local role or identity string as proof of an authenticated enterprise user.
 
 ### Safe operating guidance
 
@@ -550,12 +550,12 @@ The following figures were executed locally on **2026-11-28** on branch `feat/pr
 
 ### Local verification — production acceptance pass
 
-Executed on **2026-11-28** on branch `feat/production-acceptance-verification` (base `9378218`), using Windows and CPython `3.15.2`:
+Executed on **2026-11-28** on branch `feat/enterprise-auth-and-attestation` (base `a191445`), using Windows and CPython `3.15.2`:
 
 | Check | Reported result |
 |---|---:|
-| Canonical pytest suite | **1273 passed, 40 skipped, 119 subtests passed** |
-| Drop-in and architecture unittest suite | **289 tests, OK (9 skipped)** |
+| Canonical pytest suite | **1362 passed, 43 skipped, 119 subtests passed** |
+| Drop-in and architecture unittest suite | **290 tests, OK (9 skipped)** |
 | `compileall` | Passed |
 | Canonical/drop-in consistency check | Passed |
 | Reproducible artifact build (`repro_check.py`) | 396 entries; identical SHA-256 on two builds |

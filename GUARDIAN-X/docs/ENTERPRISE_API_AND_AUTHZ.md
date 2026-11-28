@@ -1,7 +1,10 @@
 # Enterprise authorization and REST API (ENT-04, ENT-05, ENT-08, UI-04, UI-05, UI-06)
 
-**Status:** implemented and tested offline. Human SSO is **not** implemented
-(ENT-03 remains unsupported); the API authenticates machine identities only.
+**Status:** implemented and tested offline. OIDC/SAML login, interactive
+sessions and TOTP MFA now exist as tested libraries (ENT-03), and the API
+accepts `ogxss.` interactive session tokens in addition to `ogxst.` service
+tokens. No identity provider is configured in the server process, so human SSO
+is not live-verified; see `docs/ENTERPRISE_AUTHENTICATION.md`.
 
 **Review date:** 2026-11-28
 
@@ -14,13 +17,16 @@
 | Tenant-bound service identities | `src/ogx/enterprise/service_identity.py` | implemented, tested |
 | Scoped, expiring, revocable bearer tokens | `service_identity.py` + `store.py` | implemented, tested |
 | Authenticated REST API `v1` | `src/ogx/api/server.py` | implemented, tested |
-| Dashboard (same-origin assets) | `src/ogx/api/dashboard.py` | implemented, served and tested; no browser E2E |
+| Dashboard (same-origin assets) | `src/ogx/api/dashboard.py` | implemented, served and tested; Chromium 153 E2E recorded 2026-11-28 |
+| Interactive sessions + session bearer tokens | `enterprise/sessions.py`, `api/server.py` | implemented, tested (idle/absolute expiry, revocation, hashed tokens) |
+| OIDC RP, SAML SP, TOTP MFA | `enterprise/oidc.py`, `saml.py`, `mfa.py` | implemented, tested offline; live IdP BLOCKED_EXTERNAL |
 | Cross-interface decision parity | `authz.PolicyEngine` used by CLI, API and store helpers | implemented, tested |
 | Audit of every decision | `PolicyEngine(audit_sink=...)`, `audit_events` table | implemented, tested |
 
-Not implemented and not claimed: OIDC/SAML/MFA (ENT-03), interactive sessions,
-cookies, RBAC custom-role authoring, OpenAPI document generation, HA or TLS
-termination, PostgreSQL persistence (ENT-02).
+Not implemented and not claimed: live enterprise SSO configuration, cookie
+sessions, WebAuthn, RBAC custom-role authoring, HA or TLS termination, and a
+live PostgreSQL service (ENT-02). OIDC/SAML/MFA are implemented and tested
+against local fixtures; that is not presented as a live IdP integration.
 
 ## 2. Roles and actions
 
@@ -145,8 +151,12 @@ python -m pytest tests/test_authz.py tests/test_enterprise_identity.py \
   tests/test_api.py tests/test_crypto_kms.py tests/test_cloud_host.py -q
 # 81 passed
 
+python -m pytest tests/test_oidc.py tests/test_saml.py tests/test_sessions.py \
+  tests/test_mfa.py tests/test_attestation.py -q
+# 88 passed, 3 skipped (Windows symlink cases)
+
 python -m pytest -q
-# 1182 passed, 23 skipped, 119 subtests passed
+# 1362 passed, 43 skipped, 119 subtests passed
 
 ogx authz matrix                       # exit 0
 ogx authz check --action project.delete --roles viewer   # DENY, exit 1
@@ -161,16 +171,18 @@ assets/CSP.
 
 ## 7. Remaining gaps (honest)
 
-* ENT-03 (OIDC/SAML/MFA) is still unimplemented: no human login exists, so the
-  dashboard and API serve machine identities only.
-* ENT-02 (PostgreSQL) is unimplemented; the API is single-node SQLite with the
-  documented WAL/single-writer limits.
+* ENT-03 login libraries exist, but no approved IdP is configured and no login
+  HTTP route is shipped, so a deployment must wire the callback and MFA policy.
+* ENT-02 PostgreSQL support is opt-in and tested only when
+  `OGX_TEST_POSTGRES_URL` is supplied; the default API remains single-node
+  SQLite with the documented WAL/single-writer limits.
 * OpenAPI 3.1 is generated at `/api/v1/openapi.json`; there is still no written
   deprecation policy, no HA deployment and no TLS termination.
-* Metrics are per-process and in memory (`/api/v1/metrics`, JSON or Prometheus
-  text); there is no tracing backend and no alerting.
-* The dashboard has automated asset/API tests but has not been driven in a
-  browser (no screenshot/E2E evidence).
+* Metrics are per-process with optional SQLite persistence; OTLP/HTTP tracing
+  and signed alert webhooks are implemented, but no live collector/receiver is
+  verified.
+* The dashboard has automated asset/API tests and a recorded Chromium 153 E2E
+  (`docs/evidence/dashboard-e2e-2026-11-28.json`); no accessibility audit ran.
 
 ## 8. Operational endpoints
 
