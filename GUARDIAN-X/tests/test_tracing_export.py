@@ -274,9 +274,27 @@ def test_api_requests_emit_spans(tmp_path):
     context, server, thread, base = _api_server(tmp_path, tracer=tracer)
     try:
         assert _get(base, "/api/v1/meta") == 200
-        spans = context.tracer.recent_spans()
-        assert spans
-        span = spans[-1]
+        # The server ends the span in its finally block after the response is
+        # written, so allow a short window for that to land before inspecting
+        # attributes that are only added by end_span.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            spans = context.tracer.recent_spans()
+            if not spans:
+                time.sleep(0.01)
+                continue
+            span = spans[-1]
+            if span["name"] != "http.request":
+                time.sleep(0.01)
+                continue
+            if span.get("attributes", {}).get("http.status_code") is None:
+                time.sleep(0.01)
+                continue
+            break
+        else:
+            spans = context.tracer.recent_spans()
+            assert spans, "no spans recorded"
+            span = spans[-1]
         assert span["name"] == "http.request"
         assert span["status"] == "ok"
         assert span["attributes"]["http.route"] == "/api/v1/meta"

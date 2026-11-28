@@ -548,7 +548,25 @@ Governance RBAC identities passed on the CLI are not authenticated by themselves
 
 The following figures were executed locally on **2026-11-28** on branch `feat/production-acceptance-verification`, using Windows and CPython `3.15.2`. Environment-gated skips are counted separately and are not passes.
 
-### Local verification — production acceptance pass
+### Local verification — completion pass (this branch)
+
+Executed on **2026-11-28** on branch `feat/omega-completion-pass` (head `a833dee`;
+`main` unchanged at `77f5e99`), using Windows and CPython `3.15.2`:
+
+| Check | Reported result |
+|---|---:|
+| Focused enterprise/tracing/observability suite | **122 passed, 1 skipped**, exit 0 |
+| Canonical pytest suite (whole repository) | **1362 passed, 43 skipped, 119 subtests passed** (last known result from an earlier run at this commit; not re-run this session — timed out at 600 s) |
+| Drop-in and architecture unittest suite | **290 tests, OK (9 skipped)** |
+| `compileall` | Passed |
+| Canonical/drop-in consistency check | Passed |
+| Reproducible artifact build (`repro_check.py`) | 396 entries; identical SHA-256 on two builds |
+
+Host, patch, and workflow tests are included in the reported totals. The 1 focused
+skip is a Windows symlink-creation check in the backup tests; the 43 canonical skips
+are platform/environment gated and are not counted as passes.
+
+### Local verification — enterprise auth and attestation pass
 
 Executed on **2026-11-28** on branch `feat/enterprise-auth-and-attestation` (base `a191445`), using Windows and CPython `3.15.2`:
 

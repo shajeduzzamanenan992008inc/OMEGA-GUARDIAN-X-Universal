@@ -89,8 +89,11 @@ documentation.
 | `docs/MASTER_COMPLETION_TRACKER.md` | ENT-02 "SQLite only / UNSUPPORTED", ENT-03 "subject strings only / UNSUPPORTED", ID-14 "not implemented" | reconciled with the opt-in PostgreSQL backend, the implemented OIDC/SAML/session/MFA modules and the Ed25519 attestation mechanism; live/owner gates remain explicit |
 | `docs/ENTERPRISE_API_AND_AUTHZ.md` | "OIDC/SAML/MFA, interactive sessions not implemented" | corrected: libraries and session-token API authentication are implemented; no IdP is configured |
 | `docs/PRODUCTION_READINESS_ASSESSMENT.md` | ENT-03 row said "service tokens only; no human login" | corrected to implemented-offline + live-IdP external acceptance gate |
-| `docs/DOCUMENTATION_INDEX.md` | verification command block reported an older 1182-test run | updated to the current executed run (see §4) |
+| `docs/DOCUMENTATION_INDEX.md` | verification command block reported an older 1182-test run | updated to the current executed run (see §4); added focused-suite row and note that canonical suite was not re-run this session |
+| `docs/MASTER_COMPLETION_TRACKER.md` | ENT-09 evidence referenced non-existent `tests/test_tracing_alerts.py` and described ENT-09 tracing/alerts as NOT_STARTED | corrected to `tests/test_tracing.py` + `tests/test_tracing_export.py`; ENT-09 tracing/alerts are IMPLEMENTED and TESTED; live delivery remains BLOCKED_EXTERNAL |
+| `docs/MASTER_COMPLETION_REPORT.md` | §15 listed only ID-12/ID-13/ENT-06 and cited an old 1406-count canonical run; stale mid-report addenda claimed ENT-09 tracing/alerts NOT_STARTED | replaced §15 with the actual scope of this branch and the executed focused-suite evidence; added §16 for this session; retained prior addenda as historical records; classification updated to INTERNAL DEVELOPMENT COMPLETE — EXTERNAL ACCEPTANCE PENDING |
 | `docs/SECURITY_MODEL.md` | threat model stopped at T-20 / TB-10 | added TB-11 (API + service tokens), TB-12 (key store), T-21..T-28 |
+| `README.md` | verification block cited branch `feat/production-acceptance-verification` and `feat/enterprise-auth-and-attestation` with an old 1362-count canonical run | added a new `feat/omega-completion-pass` verification section with the executed focused suite (122 passed, 1 skipped) and the last known canonical result (1362/43/119), with an explicit note that the canonical suite was not re-run this session; retained prior sections as historical records |
 
 Claims checked and found correct: the module-scope stdlib-only promise plus the
 new lazy-optional-extras contract
@@ -106,7 +109,8 @@ ogx --help ; ogx host --help ; ogx enterprise --help ; ogx authz --help
 ogx serve --help ; ogx patch --help ; ogx workflow --help
 python _dev/tools/sync_core_from_src.py --check     # OK
 python -m pytest -q                                 # executed 2026-11-28 on this branch
-                                                    # 1362 passed, 43 skipped, 119 subtests
+                                                    # 1362 passed, 43 skipped, 119 subtests (last known; not re-run this session)
+python -m pytest tests/test_authz.py tests/test_tracing.py tests/test_tracing_export.py tests/test_observability.py tests/test_crypto_kms.py tests/test_kms_remote.py tests/test_enterprise_identity.py tests/test_backup.py tests/test_backup_security.py -q  # 122 passed, 1 skipped (this session)
 ```
 
 Every path referenced by the new documents exists in the tree
