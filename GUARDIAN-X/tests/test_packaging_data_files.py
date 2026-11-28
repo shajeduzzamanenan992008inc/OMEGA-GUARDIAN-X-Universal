@@ -69,8 +69,8 @@ def test_wheel_enterprise_schema_is_readable_as_a_package_resource():
 
 
 @pytest.mark.skipif(
-    not (ROOT / "pyproject.toml").exists(),
-    reason="Not a repository checkout",
+    not WHEEL.exists(),
+    reason=f"No wheel at {WHEEL}; run `python -m build --no-isolation -n` first",
 )
 def test_clean_install_can_initialize_an_enterprise_store(tmp_path):
     """Smoke the packaged enterprise store initialization from a clean venv.

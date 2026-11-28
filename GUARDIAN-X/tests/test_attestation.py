@@ -9,6 +9,10 @@ from pathlib import Path
 
 import pytest
 
+# Attestations sign with `cryptography`, which ships only with the optional
+# [auth] extra; the base install is stdlib-only, so skip without it.
+pytest.importorskip("cryptography", reason="Attestation tests need the omega-guardian-x[auth] extra")
+
 from ogx import cli
 from ogx.enterprise.attestation import (
     AttestationKeyring,

@@ -114,6 +114,22 @@ def _safe_relative(path: str) -> str:
     return path
 
 
+def _require_real_directory(path: Path | str, message: str) -> Path:
+    """Resolve ``path`` and refuse symlinked workspaces.
+
+    ``resolve()`` follows symlinks, so the symlink check has to happen on the
+    unresolved path; otherwise a link to a real directory silently passes.
+    """
+
+    candidate = Path(path).expanduser()
+    if candidate.is_symlink():
+        raise MigrationError(message, code="invalid_project")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_dir() or resolved.is_symlink():
+        raise MigrationError(message, code="invalid_project")
+    return resolved
+
+
 def _config_entries(project_root: Path) -> list[dict[str, Any]]:
     base = project_root / ".guardian-x"
     entries: list[dict[str, Any]] = []
@@ -154,9 +170,7 @@ def build_manifest(project_root: Path | str, *, state_root: Path | str | None = 
     The project must already have a valid ``.guardian-x/identity.json``.
     """
 
-    root = Path(project_root).expanduser().resolve(strict=True)
-    if not root.is_dir() or root.is_symlink():
-        raise MigrationError("Project root must be a real directory.", code="invalid_project")
+    root = _require_real_directory(project_root, "Project root must be a real directory.")
     identity: ProjectIdentity = read_identity(root)
     host = load_host_identity(state_root)
     manifest: dict[str, Any] = {
@@ -393,9 +407,7 @@ def verify_manifest(
     """Verify a manifest against a destination without changing any state."""
 
     validate_manifest(manifest)
-    root = Path(workspace).expanduser().resolve(strict=True)
-    if not root.is_dir() or root.is_symlink():
-        raise MigrationError("Workspace must be a real directory.", code="invalid_project")
+    root = _require_real_directory(workspace, "Workspace must be a real directory.")
     report = _verify_project(manifest, root, state_root=state_root, binding=binding)
     return {"ok": True, **report}
 
@@ -421,9 +433,7 @@ def import_manifest(
             "Importing a migration requires explicit confirmation.", code="confirmation_required"
         )
     validate_manifest(manifest)
-    root = Path(workspace).expanduser().resolve(strict=True)
-    if not root.is_dir() or root.is_symlink():
-        raise MigrationError("Workspace must be a real directory.", code="invalid_project")
+    root = _require_real_directory(workspace, "Workspace must be a real directory.")
     report = _verify_project(
         manifest,
         root,
