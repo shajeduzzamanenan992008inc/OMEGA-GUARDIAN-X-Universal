@@ -40,6 +40,13 @@ saml = ["cryptography>=42,<51", "lxml>=5,<7"]
 [project.scripts]
 ogx = "ogx.cli:main"
 
+# Non-Python resources that the runtime must load from the installed package.
+# `files("ogx.enterprise")...schema.sql` is read at enterprise-store
+# initialization, so the wheel and sdist must carry it. A blanket include
+# here is intentionally broad: future data assets in any package are covered.
+[tool.setuptools.package-data]
+"*" = ["*.sql", "*.html", "*.css", "*.js", "*.svg", "*.png", "*.ico", "*.json"]
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
