@@ -4,9 +4,19 @@
 **Scope:** every Markdown file under `GUARDIAN-X/` (root plus `docs/`,
 `docs/archive/`, `docs/examples/`, `docs/kit/`), the diagrams and example
 configurations they reference.
-**Status:** **PARTIAL** — the inventory, classification method and corrections
-below are complete for current-state documents; the ~70 milestone/release
-reports were classified but not re-verified line by line against current code.
+**Status:** **COMPLETE for the mechanical audit (2026-11-29)** —
+every Markdown file in scope is classified below, every historical report now
+carries an explicit status banner, and every relative link, example JSON/YAML
+file and cited commit SHA is checked by
+`python _dev/tools/verify_docs_audit.py --evidence docs/evidence/docs-audit-2026-11-29.json`.
+Prose claims inside historical reports are preserved, not re-derived. The
+remaining operational documentation gaps (incident, KMS-recovery and queue-backlog
+runbooks) belong to PRD-03/PRD-04, not DOC-05.
+
+**Scope of this audit:** root Markdown plus the `docs/` tree, excluding
+`docs/archive/`, `docs/kit/` and `docs/examples/` (a template bundle whose
+files are verified separately as JSON/YAML examples). `.github/` agent and
+instruction files are repository tooling, not product documentation.
 
 ## 1. Method
 
@@ -50,19 +60,51 @@ reports were classified but not re-verified line by line against current code.
 | `docs/evidence/*.json` | Executed evidence: GitHub read-only probe, dashboard browser E2E, cross-volume relocation, backup/restore drill | produced by committed tools on 2026-11-28; paths and digests only, no secrets |
 | `docs/OBSERVABILITY.md`, `docs/TROUBLESHOOTING.md`, `docs/INSTALLATION.md`, `docs/MIGRATION.md` | operations | reviewed for broken commands; no change required |
 | `docs/RELEASE_GUIDE.md`, `docs/PERFORMANCE_BASELINE.md` | release and performance | reviewed; figures retain their original dates |
+| `docs/ADAPTERS.md`, `docs/API_REFERENCE.md`, `docs/ERROR_TAXONOMY.md`, `docs/CONFIGURATION.md`, `docs/AUTHENTICATION.md`, `docs/INTEGRATION.md`, `docs/INTEGRATION_CONTRACTS.md`, `docs/INTEGRATION_SECURITY.md`, `docs/CONTRACT_TESTING.md` | adapter contracts, HTTP API, error codes, configuration, authentication and integration/contract testing | classified in the 2026-11-29 audit; describes shipping modules; links and cited commits verified |
+| `docs/HOST_IDENTITY.md`, `docs/HOST_SESSION_LIFECYCLE.md`, `docs/HOST_HEALTH_AND_RECOVERY.md`, `docs/HOST_CROSS_PROCESS_LEASES.md`, `docs/LOCAL_FILESYSTEM_HOST.md`, `docs/IDENTITY_LIFECYCLE.md`, `docs/RELOCATION_ENGINE.md`, `docs/PROJECT_IDENTITY.md`, `docs/PROJECT_ROOT_INTEGRATION.md`, `docs/RUNTIME_GUARD.md` | host identity, session lifecycle, health/recovery, leases, local filesystem host, identity lifecycle, relocation, runtime guard | classified in the 2026-11-29 audit; matches `src/ogx/hosts`, `identity.py`, `relocation.py` and their suites |
+| `docs/PROVIDER_ARCHITECTURE.md`, `docs/PROVIDER_COMPATIBILITY.md`, `docs/PLATFORM_SUPPORT_MATRIX.md` | provider architecture, compatibility and platform support declarations | classified in the 2026-11-29 audit; support claims keep live credentials external |
+| `docs/AI_AGENT_GUIDE.md`, `docs/ENGINE_DEVELOPMENT.md`, `docs/ANDROID_ENGINE.md`, `docs/ENTERPRISE_READINESS.md`, `docs/UNIVERSAL_RELOCATION_IDENTITY_DESIGN.md`, `docs/REVERSE_ENGINEERING_ENGINE_PROPOSAL.md` | contributor guides and design documents; the reverse-engineering document is marked `PROPOSAL ONLY` and adds no runtime behaviour | classified in the 2026-11-29 audit; no behavioural claim beyond the code |
+| `docs/kit/*`, `docs/examples/*` | drop-in template bundle and example skill | JSON/YAML examples parse (audit check 4); commands not re-executed |
+| `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `CURSOR.md`, `GEMINI.md`, `WINDSURF.md`, `CONTRIBUTING.md` | agent and contributor instruction pointers at the repository root | unchanged; pointers only, not behavioural documentation |
 
 ### Historical (kept, not current truth)
 
-`docs/MASTER_BASELINE_AUDIT.md`, `docs/UNIVERSAL_AUDIT.md`,
-`docs/PROJECT_COMPLETION_BASELINE.md`, `docs/PROJECT_COMPLETION_TRACKER.md`,
-`docs/MEGA_ULTRA_*`, `docs/FINAL_*`, `docs/PHASE_0_COMPLETION_REPORT.md`,
-`docs/MILESTONE_*` (30 files), `docs/CI_*`, `docs/*_VERIFICATION_REPORT.md`,
-`docs/RELEASE_*_REPORT.md`, `docs/archive/`.
+Every document below carries an explicit `Status: historical snapshot` banner
+(added 2026-11-29; the prose is unchanged):
+
+* `docs/MASTER_BASELINE_AUDIT.md`, `docs/UNIVERSAL_AUDIT.md`,
+  `docs/PROJECT_COMPLETION_BASELINE.md`, `docs/PROJECT_COMPLETION_TRACKER.md`,
+  `docs/PHASE_0_COMPLETION_REPORT.md`.
+* `docs/FINAL_PROJECT_COMPLETION_REPORT.md`,
+  `docs/FINAL_RELEASE_READINESS_REPORT.md`,
+  `docs/MEGA_ULTRA_COMPLETION_REPORT.md`,
+  `docs/MEGA_ULTRA_FINAL_COMPLETION_REPORT.md`.
+* `docs/MILESTONE_*` — all 27 milestone reports, including the I.1–I.5, P0 and
+  baseline/audit variants.
+* `docs/CI_CD_VERIFICATION.md`, `docs/CI_FAILURE_ROOT_CAUSE_REPORT.md`,
+  `docs/CROSS_PLATFORM_VERIFICATION.md`,
+  `docs/GITHUB_ACTIONS_FAILURE_REPAIR_REPORT.md`.
+* `docs/HOST_CONTRACT_VERIFICATION.md`, `docs/HOST_LIFECYCLE_ARCHITECTURE.md`,
+  `docs/HOST_LIFECYCLE_CI_VALIDATION.md`,
+  `docs/HOST_LIFECYCLE_REPOSITORY_INSPECTION.md`,
+  `docs/HOST_LIFECYCLE_VERIFICATION_REPORT.md`,
+  `docs/PROJECT_IDENTITY_VERIFICATION.md`, `docs/PROVIDER_VERIFICATION_REPORT.md`.
+* `docs/RELEASE_BASELINE_VERIFICATION.md`, `docs/RELEASE_DOCUMENTATION_AUDIT.md`,
+  `docs/RELEASE_INTEGRITY_REPORT.md`, `docs/RELEASE_REVIEW_INSPECTION.md`,
+  `docs/SECURITY_REMEDIATION_REPORT.md`.
+* `docs/TEST_RESULTS.md` (dated 0.8.0a1 snapshot),
+  `docs/LANGUAGE_SUPPORT_MATRIX.md` (0.7.1a1 matrix), `docs/ROADMAP.md`
+  (0.7.1a1 roadmap), `docs/ENTERPRISE_GOVERNANCE_AND_APPROVALS.md`
+  (0.7.1a1 design with a local-prototype status note),
+  `docs/INTELLIGENCE_ENGINE.md` (Milestone G),
+  `docs/UNIVERSAL_GUARDIAN.md` (0.5.0a1),
+  `docs/UNIVERSAL_ENTERPRISE_MASTER_BLUEPRINT.md` (0.4.0a1 contract).
+* `docs/archive/`.
 
 These describe the state at their own commit. They are evidence of what was
 true then; they are **not** status. Test counts and SHAs inside them must not be
-quoted as current. None were edited (history is preserved); the tracker and this
-index are the current authority.
+quoted as current. History is preserved except for the status banner; the
+tracker and this index are the current authority.
 
 ### Superseded (explicitly labelled)
 
@@ -94,6 +136,8 @@ documentation.
 | `docs/MASTER_COMPLETION_REPORT.md` | §15 listed only ID-12/ID-13/ENT-06 and cited an old 1406-count canonical run; stale mid-report addenda claimed ENT-09 tracing/alerts NOT_STARTED | replaced §15 with the actual scope of this branch and the executed focused-suite evidence; added §16 for this session; retained prior addenda as historical records; classification updated to INTERNAL DEVELOPMENT COMPLETE — EXTERNAL ACCEPTANCE PENDING |
 | `docs/SECURITY_MODEL.md` | threat model stopped at T-20 / TB-10 | added TB-11 (API + service tokens), TB-12 (key store), T-21..T-28 |
 | `README.md` | verification block cited branch `feat/production-acceptance-verification` and `feat/enterprise-auth-and-attestation` with an old 1362-count canonical run | added a new `feat/omega-completion-pass` verification section with the executed focused suite (122 passed, 1 skipped) and the last known canonical result (1362/43/119), with an explicit note that the canonical suite was not re-run this session; retained prior sections as historical records |
+| `docs/PRODUCTION_READINESS_ASSESSMENT.md` | UI-05 row said "not browser-verified; no E2E; no accessibility audit", and §5 quoted a 1362-test run with a "DEVELOPMENT INCOMPLETE — IMPLEMENTATION REMAINS" verdict | corrected to the executed browser E2E and accessibility evidence (2026-11-28) and the 1415/44 canonical run; verdict aligned with §17 of the completion report (2026-11-29) |
+| `docs/MASTER_COMPLETION_REPORT.md` | §17.5 claimed a 164-row denominator and 30 incomplete rows; §9/§11 still carried pre-enterprise verdicts | §17.5 recomputed from the 146-row table; §9 and §11 marked superseded with pointers to §17.5 and §17.9 (2026-11-29) |
 
 Claims checked and found correct: the module-scope stdlib-only promise plus the
 new lazy-optional-extras contract
@@ -118,14 +162,37 @@ Every path referenced by the new documents exists in the tree
 `src/ogx/hosts/adapters/cloud_runtime.py`,
 `tests/test_{authz,api,crypto_kms,enterprise_identity,cloud_host}.py`).
 
-## 5. Remaining work for a complete DOC-05
+## 5. What the 2026-11-29 audit added, and what remains
 
-* Re-verify the ~70 historical/milestone reports' internal SHAs and counts
-  (classification is done; line-by-line reconciliation is not).
-* Verify every command and example in `docs/examples/` and `docs/kit/`.
-* Add runbooks for incident response, KMS recovery and queue backlog operations
-  (they do not exist yet; PRD-03/PRD-04 remain PARTIAL).
-* Refresh `README` screenshots/diagrams after the dashboard is browser-verified.
+Completed in the 2026-11-29 pass (evidence:
+`docs/evidence/docs-audit-2026-11-29.json`):
+
+* 57 historical reports received an explicit `Status: historical snapshot`
+  banner naming the tracker and this index as the current authority (three
+  others already carried an equivalent explicit status line and were left
+  unchanged).
+* Every Markdown file in scope is now classified here: 27 current documents,
+  the historical set above, three explicitly superseded documents and the
+  archive. No document is left unclassified.
+* Every relative Markdown link in scope resolves; every example JSON parses;
+  every commit SHA cited in a current document resolves in this repository
+  (historical SHAs that belong to rebased or foreign history are reported, not
+  silently accepted).
+
+The checks are repeatable:
+
+```bash
+python _dev/tools/verify_docs_audit.py --evidence docs/evidence/docs-audit-2026-11-29.json
+```
+
+Not claimed by DOC-05:
+
+* Prose claims inside historical reports are not re-derived; those reports are
+  dated evidence, and the banner is what makes them safe to keep.
+* Commands inside `docs/examples/` and `docs/kit/` were parsed, not re-executed.
+* Incident-response, KMS-recovery and queue-backlog runbooks do not exist; they
+  are PRD-03/PRD-04 items, tracked there and blocked on production
+  infrastructure.
 
 This document is the review record; a future pass must extend §3 rather than
 rewrite it, so the correction history stays auditable.

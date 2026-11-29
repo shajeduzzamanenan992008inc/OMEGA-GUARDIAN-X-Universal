@@ -1,5 +1,14 @@
 # Milestone I.5 — Documentation Audit
 
+> **Status: historical snapshot.** This document records the state at its own
+> commit (dated inside the text) and is kept unchanged for audit history. It is
+> **not current status**, and its test counts, commits and capability claims
+> must not be quoted as current. The current authority is
+> [`docs/MASTER_COMPLETION_TRACKER.md`](MASTER_COMPLETION_TRACKER.md) and
+> [`docs/MASTER_COMPLETION_REPORT.md`](MASTER_COMPLETION_REPORT.md); the
+> classification is recorded in
+> [`docs/DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) (DOC-05).
+
 Date: 2026-11-26
 Audited HEAD: `a004348cd371fc1a42aefcaacf7e31b577026476`
 

@@ -50,7 +50,7 @@ Single points of failure: the workstation (all local state), the SQLite file
 | Tenant isolation (ENT-05) | tenant column on every query + policy tenant check | service identity lifecycle lacks rotation automation; no deletion/retention flow | High | Backend owner | scheduled rotation, tenant deletion/retention with audit proof |
 | Encryption/KMS (ENT-06) | ChaCha20-Poly1305 envelope + local key file, rotation/revocation | no managed KMS, no HSM, pure-Python AEAD not constant-time, no outage test | **High** | Security owner | managed KMS provider, key outage/recovery drill, key-policy review |
 | API (ENT-08/UI-04) | v1 REST, bearer auth, idempotency, rate limit, bounds | no OpenAPI, no deprecation policy, no TLS/HA, no pagination cursors beyond offset | Medium | API owner | OpenAPI document, versioning policy, reverse-proxy TLS deployment, load test |
-| Dashboard (UI-05) | six views, strict CSP, token in memory | not browser-verified; no E2E; no accessibility audit | Medium | Frontend owner | Playwright E2E + axe scan + screenshot evidence |
+| Dashboard (UI-05) | six views, strict CSP, token in memory; browser E2E and a mechanical accessibility audit executed 2026-11-28 | no cross-browser matrix; the audit is repository-owned, not an external axe/Playwright dependency | Low | Frontend owner | keep the E2E and accessibility tools green as a release gate |
 | Observability (ENT-09/PRD-03) | structured audit + local logs, queue stats | no metrics endpoint, traces, alert rules, SLOs, runbooks | **High** | SRE owner | metrics/traces, alert rules validated by failure injection, SLOs, incident runbooks |
 | Backup/DR (ENT-10/PRD-04) | registry backup/recover only | no consistent encrypted snapshot, retention, restore drill, RPO/RTO | **High** | SRE owner | owner-approved RPO/RTO, encrypted off-host backups, documented restore drill evidence |
 | Sandbox execution (SEC-12/AI-05/ORC-13) | hardened Docker invocation, mocked tests | no live daemon run, no ORC-13 E2E with pinned image | **High** | Platform owner | real Docker host evidence with daemon version, image digest, cleanup log |
@@ -87,11 +87,16 @@ Single points of failure: the workstation (all local state), the SQLite file
 
 ## 5. Verdict
 
-Development work is materially advanced (canonical suite 1362 passed / 43
-skipped; drop-in 290 OK), but production acceptance remains blocked by the
-**Critical** rows above: no provider-verified human authentication, no
-independent security review, and no live evidence for the sandbox/hosts/
-providers that the product advertises. The honest classification remains
-**DEVELOPMENT INCOMPLETE —
-IMPLEMENTATION REMAINS** until those rows are closed or explicitly descoped by
-the owner.
+The assessment itself is complete, and its gap matrix is the acceptance
+backlog: every row names a current state, a gap, a severity, an accountable
+owner role and exit criteria. Internal implementation is complete (canonical
+suite 1415 passed / 44 skipped; drop-in 290 tests OK; installed-wheel bootstrap
+and API verification executed — see `docs/MASTER_COMPLETION_REPORT.md` §17), and
+the classification is **A. INTERNAL DEVELOPMENT COMPLETE — EXTERNAL ACCEPTANCE
+PENDING**.
+
+Production acceptance (verdict D) remains blocked by the **Critical** and
+**High** rows above: no provider-verified human authentication, no independent
+security review, and no live evidence for the sandbox, hosts, providers,
+PostgreSQL, managed KMS, physical relocation or release signing. None of those
+can be obtained on this machine with the inputs available.

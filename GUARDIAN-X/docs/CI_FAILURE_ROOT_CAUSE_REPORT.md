@@ -1,5 +1,14 @@
 # CI Failure Root Cause Report
 
+> **Status: historical snapshot.** This document records the state at its own
+> commit (dated inside the text) and is kept unchanged for audit history. It is
+> **not current status**, and its test counts, commits and capability claims
+> must not be quoted as current. The current authority is
+> [`docs/MASTER_COMPLETION_TRACKER.md`](MASTER_COMPLETION_TRACKER.md) and
+> [`docs/MASTER_COMPLETION_REPORT.md`](MASTER_COMPLETION_REPORT.md); the
+> classification is recorded in
+> [`docs/DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) (DOC-05).
+
 **Repository:** `shajeduzzamanenan992008inc/OMEGA-GUARDIAN-X-Universal`
 **Commit under investigation:** `e695569a3be76223778cff2db53e605b71b48be0`
 **Report date:** 2026-11-26

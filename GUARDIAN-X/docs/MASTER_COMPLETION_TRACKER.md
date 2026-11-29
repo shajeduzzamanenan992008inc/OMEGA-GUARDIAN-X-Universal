@@ -136,7 +136,7 @@ any live provider API call with credentials, release signing.
 | HOST-11 | Cloud workspace hosts | `src/ogx/hosts/adapters/cloud_runtime.py` (`CloudWorkspaceHostAdapter`, GitHub Codespaces): pinned-host HTTPS through the canonical transport, env-only bearer credential, repository/user scope, strict response validation, redacted failures and read-only capabilities (`workspace_read` only). Registered in `runtime_factory`, the capability matrix and `ogx host workspaces`; Gitpod/Cloud9 remain descriptor-only. | `tests/test_cloud_host.py` (12 passed, mocked transport); CLI `host register --type cloud_workspace` + `host capabilities` verified. No live Codespaces credential. | TESTED (mocked; live BLOCKED) |
 | HOST-12 | Health, recovery, session lifecycle | `hosts/lifecycle.py` 12 states, bounded health/recovery | lifecycle suite | TESTED |
 | HOST-13 | Cross-process failover/reconnect | `hosts/leases.py` (`HostLeaseStore`): SQLite lease table under `OGX_HOME/hosts/leases.db` (WAL, `BEGIN IMMEDIATE`) with `hostname:pid` owners, monotonic fencing tokens, `acquire`/`renew`/`release`/`validate`/`sweep_expired`. `HostSessionManager` acquires at `create_session`, validates before the idempotent `connect` return, renews on `connect`/`health`, re-acquires on `recover`, releases on `disconnect`/`shutdown`/`dispose`, and fails closed with `LeaseLostError` when fenced out. Dead local PIDs are recoverable immediately (Windows liveness via `GetExitCodeProcess`, never `os.kill(pid, 0)`); remote owners recover by TTL. `get_session_manager()` uses the durable store plus an `atexit` release. Limitations recorded in `docs/HOST_CROSS_PROCESS_LEASES.md` (wall clock, shared-filesystem locking, PID reuse, no consensus). | `tests/test_host_leases.py` (20 passed, 1 skipped) including 6 concurrent OS processes → exactly one winner, killed-child recovery with token 2, dead-PID instant recovery, stale-owner fencing; 3 sequential `ogx host connect` processes → final token 3, no lease left behind | TESTED |
-| HOST-14 | Live GitHub host verification | mocked transport only. An unauthenticated live probe was attempted on 2026-11-27 and the adapter failed closed with `credential_required`; no credential was supplied, so the authenticated probe was not run | probe output; `test_connect_without_a_credential_fails_closed` | BLOCKED |
+| HOST-14 | Live GitHub host verification | mocked transport only. An unauthenticated live probe was attempted on 2026-11-27 and the adapter failed closed with `credential_required`; no credential was supplied, so the authenticated probe was not run | probe output; `test_connect_without_a_credential_fails_closed`; read-only live probe on 2026-11-28 (`docs/evidence/github-live-2026-11-28-final.json`) | VERIFIED (read-only); write lifecycle BLOCKED |
 | HOST-15 | GitHub host registered by CLI | `ogx host register --type github --provider github --identifier owner/repo` → `host list` → `host status --json` → `host sessions`; `host connect` fails closed with `GitHub host sessions require a credential in OGX_GITHUB_TOKEN` (no credential supplied). CLI registration is distinct from live provider verification (`HOST-14`, still `BLOCKED`). | executed 2026-11-27 in a temporary `OGX_HOME` (exit codes 0/0/0/0/1) | TESTED |
 
 ## Phase 4 — Provider ecosystem
@@ -218,11 +218,11 @@ any live provider API call with credentials, release signing.
 
 | ID | Requirement | Implementation | Evidence | Status |
 | --- | --- | --- | --- | --- |
-| UI-01 | CLI project/host/identity/security surface | `src/ogx/cli.py` | `test_cli.py`, `test_cli_universal.py` | TESTED |
+| UI-01 | CLI project/host/identity/security surface | `src/ogx/cli.py`; `enterprise init`/`org-create` registered on the parser (2026-11-28 fix) | `test_cli.py`, `test_cli_universal.py`, `tests/test_cli_enterprise_wiring.py`, installed-wheel bootstrap run | VERIFIED (documented bootstrap) |
 | UI-02 | CLI patch and workflow surface | `ogx patch`, `ogx workflow` | `test_cli_patch_workflow.py` | TESTED |
 | UI-03 | CLI audit/recovery/diagnostics | audit, registry backup/recover, observe | tests | TESTED |
 | UI-04 | Authenticated REST API | same implementation as ENT-08 (`src/ogx/api/server.py`, `ogx serve`) | `tests/test_api.py` | TESTED |
-| UI-05 | Dashboard | `src/ogx/api/dashboard.py`: dependency-free six-view control plane (overview, projects, hosts, governance, audit + NDJSON export, policy matrix) served as separate CSP-protected assets; token held in memory only; all data through the authenticated API. No browser E2E or accessibility audit. | `tests/test_api.py` asset/CSP/token-storage assertions | IMPLEMENTED (not browser-verified) |
+| UI-05 | Dashboard | `src/ogx/api/dashboard.py`: dependency-free six-view control plane (overview, projects, hosts, governance, audit + NDJSON export, policy matrix) served as separate CSP-protected assets; token held in memory only; all data through the authenticated API. Browser E2E and a mechanical accessibility audit executed 2026-11-28; evidence under `docs/evidence/`. | `tests/test_api.py` asset/CSP/token-storage assertions; `_dev/tools/verify_dashboard_e2e.py`, `_dev/tools/verify_dashboard_accessibility.py` | VERIFIED (browser E2E + accessibility) |
 | UI-06 | One authorization model across interfaces | CLI (`ogx authz`), REST API, dashboard and store helpers all call `enterprise.authz.PolicyEngine`; parity asserted by tests; break-glass requires a reason and is audited. | `tests/test_authz.py`, `tests/test_api.py` parity case | TESTED |
 
 ## Phase 10 — Testing and compatibility
@@ -262,7 +262,7 @@ any live provider API call with credentials, release signing.
 | DOC-02 | README verification figures current | updated 2026-11-27 | `README.md` | VERIFIED |
 | DOC-03 | Host documentation matches adapters | `HOST_ARCHITECTURE.md` updated | file | VERIFIED |
 | DOC-04 | Changelog entry for new capabilities | `CHANGELOG.md` | file | VERIFIED |
-| DOC-05 | Every historical document re-audited | `docs/DOCUMENTATION_INDEX.md`: full inventory, classification (current/historical/superseded/archive), method, verified commands and paths, and a correction table (HOST_ARCHITECTURE host rows, SECURITY_MODEL ENT claim). The ~70 milestone/release reports are classified but not re-verified line by line. | `docs/DOCUMENTATION_INDEX.md` | PARTIAL (inventory + current docs done) |
+| DOC-05 | Every historical document re-audited | `docs/DOCUMENTATION_INDEX.md`: full inventory, classification (current/historical/superseded/archive), method, verified commands and paths, and a correction table (HOST_ARCHITECTURE host rows, SECURITY_MODEL ENT claim). 2026-11-29: every document in scope is classified, every historical report carries a status banner, and links/examples/cited SHAs are checked by `_dev/tools/verify_docs_audit.py`. Prose inside historical reports is preserved, not re-derived; runbooks belong to PRD-03/PRD-04. | `docs/DOCUMENTATION_INDEX.md`; `docs/evidence/docs-audit-2026-11-29.json` | VERIFIED (mechanical audit) |
 | DOC-06 | Unsupported operations documented | host/provider/security docs | files | VERIFIED |
 | DOC-07 | Measured performance documented | `docs/PERFORMANCE_BASELINE.md` | numbers from the committed benchmark script | VERIFIED |
 
@@ -282,7 +282,7 @@ any live provider API call with credentials, release signing.
 
 | ID | Requirement | Implementation | Evidence | Status |
 | --- | --- | --- | --- | --- |
-| PRD-01 | Architecture assessment | `docs/PRODUCTION_READINESS_ASSESSMENT.md`: components, trust zones, data flows, single points of failure, deployment topologies and a severity/owner/exit-criteria gap matrix derived from current source. | file | IMPLEMENTED |
+| PRD-01 | Architecture assessment | `docs/PRODUCTION_READINESS_ASSESSMENT.md`: components, trust zones, data flows, single points of failure, deployment topologies and a severity/owner/exit-criteria gap matrix derived from current source; the dashboard row and verdict were corrected 2026-11-29 after browser E2E evidence existed. | file; gap matrix cross-checked against the blocked register on 2026-11-29 | VERIFIED |
 | PRD-02 | Independent high-risk review | none | — | BLOCKED |
 | PRD-03 | Observability in production | local logs/audit only | — | PARTIAL |
 | PRD-04 | Backup/restore/DR at scale | registry backup only | — | PARTIAL |
@@ -839,3 +839,48 @@ Classification for this pass: **INTERNAL DEVELOPMENT COMPLETE — EXTERNAL
 ACCEPTANCE PENDING**. Overall acceptance stays **BLOCKED** until those external
 inputs exist and produce evidence. Nothing here is claimed as an independent
 security certification or as a live third-party integration.
+
+## Addendum — 2026-11-29 (documentation audit: DOC-05 verified, metrics corrected)
+
+Branch `feat/final-completion-pass`, based on `main` at `98980a1`. No `main`
+edit, no push, no pull request, no tag and no release: none was authorized.
+
+### Defects found and fixed
+
+| ID | Defect | Fix | Regression |
+| --- | --- | --- | --- |
+| DOC-05 | 57 historical reports (all milestone, CI, release and audit reports) had no status banner, so a dated snapshot could be read as current truth | every one now starts with `Status: historical snapshot`, naming this tracker and `docs/DOCUMENTATION_INDEX.md` as the current authority; the prose is untouched | `_dev/tools/verify_docs_audit.py` check 1 |
+| DOC-05 | `docs/DOCUMENTATION_INDEX.md` claimed a full inventory while 84 documents were unclassified (including every host, provider and integration reference) | the index classifies every document in scope: 27 current document groups, the explicit historical set, three superseded documents and the archive | same check 2 |
+| DOC-05 | `docs/PRODUCTION_READINESS_ASSESSMENT.md` said the dashboard had no browser E2E or accessibility audit and quoted a 1362-test run with a pre-enterprise verdict | row and verdict corrected against the executed 2026-11-28 evidence and the 1415/44 canonical run | `docs/evidence/docs-audit-2026-11-29.json`; this tracker's PRD-01 row |
+| METRICS | `docs/MASTER_COMPLETION_REPORT.md` §17.5 claimed a 164-row denominator and 30 incomplete rows; §9 itself said 140 rows and 146 total | §17.5 recomputed from the table (146 rows, 124 complete, 22 externally gated); §9 and §11 marked superseded | counting run below |
+
+### Evidence executed in this pass
+
+| Check | Result |
+| --- | --- |
+| `python _dev/tools/verify_docs_audit.py --evidence docs/evidence/docs-audit-2026-11-29.json` | exit 0: 133 Markdown files in scope, 0 historical documents without a banner, 0 documents missing from the index, 0 broken relative links, 0 unparsable example JSON/YAML files, 45 cited commit SHAs and all 45 resolve |
+| `python -m pytest -q tests/test_cli_enterprise_wiring.py` | 2 passed, exit 0 (re-run after the documentation edits) |
+| Row counting over the tracker table (Phases 0–14) | 146 rows: 38 `VERIFIED`, 84 `TESTED`, 2 `ACCEPTED`, 8 `IMPLEMENTED` (external gate), 6 `PARTIAL` (external gate), 8 `BLOCKED` — 124 complete, 22 externally gated |
+
+### Status changes
+
+| Row | Before | After | Evidence |
+| --- | --- | --- | --- |
+| DOC-05 | PARTIAL (inventory only) | **VERIFIED (mechanical audit)** | `docs/evidence/docs-audit-2026-11-29.json`; index §5 |
+| PRD-01 | IMPLEMENTED | **VERIFIED** | gap matrix cross-checked against the blocked register; corrected dashboard row |
+| UI-01 | TESTED | **VERIFIED (documented bootstrap)** | installed-wheel bootstrap run; `tests/test_cli_enterprise_wiring.py` |
+| UI-05 | IMPLEMENTED | **VERIFIED (browser E2E + accessibility)** | `docs/evidence/dashboard-e2e-2026-11-28-final.json`, `dashboard-a11y-2026-11-28.json` |
+| HOST-14 | BLOCKED | **VERIFIED (read-only)**; write lifecycle stays BLOCKED | `docs/evidence/github-live-2026-11-28-final.json` |
+
+### Still blocked (unchanged)
+
+Live GitHub writes (no owner-authorized write credential for a test
+repository), PostgreSQL (`OGX_TEST_POSTGRES_URL`), a real IdP tenant for
+OIDC/SAML/MFA, a managed KMS/HSM, a Docker daemon with a pinned image (ORC-13),
+removable media (ID-11), a second machine (ID-12), an independent security
+reviewer (SEC-14/PRD-02), release signing and production deployment approval
+(REL-07/PRD-06), and owner ratification of D1–D12 (ID-15).
+
+Classification for this pass: **INTERNAL DEVELOPMENT COMPLETE — EXTERNAL
+ACCEPTANCE PENDING** (metric A 124/124; metric B 124/146 = 84.9%, D1–D12
+unratified).

@@ -1,5 +1,14 @@
 # Milestone I.3 — Latest Repository Baseline
 
+> **Status: historical snapshot.** This document records the state at its own
+> commit (dated inside the text) and is kept unchanged for audit history. It is
+> **not current status**, and its test counts, commits and capability claims
+> must not be quoted as current. The current authority is
+> [`docs/MASTER_COMPLETION_TRACKER.md`](MASTER_COMPLETION_TRACKER.md) and
+> [`docs/MASTER_COMPLETION_REPORT.md`](MASTER_COMPLETION_REPORT.md); the
+> classification is recorded in
+> [`docs/DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) (DOC-05).
+
 Date: 2026-11-26
 Agent: single agent, sequential execution
 Environment: Windows (win32), Git Bash, CPython 3.15.2, Git 2.56.0.windows.4

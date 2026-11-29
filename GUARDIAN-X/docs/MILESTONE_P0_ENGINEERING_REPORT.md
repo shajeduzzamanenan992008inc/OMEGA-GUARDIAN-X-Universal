@@ -1,5 +1,14 @@
 # Milestone P0 — Identity Foundation and Canonical/Drop-in Parity Harness
 
+> **Status: historical snapshot.** This document records the state at its own
+> commit (dated inside the text) and is kept unchanged for audit history. It is
+> **not current status**, and its test counts, commits and capability claims
+> must not be quoted as current. The current authority is
+> [`docs/MASTER_COMPLETION_TRACKER.md`](MASTER_COMPLETION_TRACKER.md) and
+> [`docs/MASTER_COMPLETION_REPORT.md`](MASTER_COMPLETION_REPORT.md); the
+> classification is recorded in
+> [`docs/DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) (DOC-05).
+
 Engineering report for the P0 phase defined in
 [`UNIVERSAL_RELOCATION_IDENTITY_DESIGN.md`](UNIVERSAL_RELOCATION_IDENTITY_DESIGN.md)
 section 14.

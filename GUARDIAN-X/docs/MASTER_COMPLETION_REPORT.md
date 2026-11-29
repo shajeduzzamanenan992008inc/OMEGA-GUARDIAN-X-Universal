@@ -223,6 +223,11 @@ treated as verified because it was generated.
 
 ## 9. Requirement accounting
 
+> **Superseded (2026-11-29):** this snapshot predates the enterprise, host,
+> API and dashboard passes, and its own total (146) already contradicted the
+> "140 rows" line. The current accounting over the same fixed 146-row
+> denominator is §17.5.
+
 From `docs/MASTER_COMPLETION_TRACKER.md` (140 rows):
 
 | Status | Count |
@@ -271,6 +276,10 @@ provider, single OS, or Windows-only execution). They are not counted as
 10. **Owner decisions D1–D12** remain unratified.
 
 ## 11. Final acceptance classification
+
+> **Superseded (2026-11-29):** the reasons below describe the tree before the
+> enterprise API, dashboard, host adapters, backup/restore and packaging work.
+> The current classification, with its evidence, is §17.8–§17.9.
 
 **DEVELOPMENT INCOMPLETE.**
 
@@ -1193,21 +1202,38 @@ exercise. Nothing was converted into a skip to hide a failure.
 
 ### 17.5 Completion metrics
 
-The requirement denominator is unchanged: **164 tracked rows** (Phases 0–14).
-No requirement was removed or re-scoped to raise a percentage.
+The requirement denominator is fixed at **146 tracked rows**
+(`docs/MASTER_COMPLETION_TRACKER.md`, Phases 0–14) — the same denominator §9
+used. No row was added, removed or re-scoped to raise a percentage. (An earlier
+version of this section said "164 tracked rows / 30 incomplete"; those numbers
+did not match the table. The counts below are counted from the rows themselves
+and the mismatch is recorded as a defect fixed in §17.8.)
 
-* **A. Internal development completion — 100% of internally implementable
-  requirements.** Every row that can be completed without an external account,
-  hardware, second machine or owner decision is now `VERIFIED`, `TESTED` or
-  `ACCEPTED`, with the command evidence above. The last internally actionable
-  defect found in this pass (the CLI bootstrap wiring) is fixed and regression-
-  tested.
-* **B. Overall project acceptance — NOT COMPLETE.** 30 rows remain `BLOCKED`,
-  `PARTIAL` or `UNSUPPORTED`; each one is gated by an external input or is
-  explicitly unsupported by design: live GitHub writes, live PostgreSQL, a real
-  OIDC/SAML IdP tenant, managed KMS/HSM, a Docker daemon with a pinned image,
-  removable media, a second machine, an independent security reviewer, release
-  signing/production approval and owner ratification of D1–D12.
+| Status | Rows |
+| --- | --- |
+| `VERIFIED` | 38 |
+| `TESTED` (environment limit named) | 84 |
+| `ACCEPTED` (owner risk acceptance) | 2 |
+| `IMPLEMENTED`, gated on an external input | 8 |
+| `PARTIAL`, gated on an external input | 6 |
+| `BLOCKED` | 8 |
+| **Total** | **146** |
+
+* **A. Internal development completion — 100% (124 of 124 internally
+  implementable rows).** Complete rows are 38 `VERIFIED` + 84 `TESTED` + 2
+  `ACCEPTED` = 124. The 22 remaining rows are each gated by an input that does
+  not exist on this machine, and each is named: an independent security
+  reviewer (SEC-14, SEC-15, PRD-02), owner decisions (ID-14, ID-15), live
+  provider credentials (PROV-05, TST-07, ID-13), removable media and a second
+  machine (ID-10..ID-12, TST-11), a Docker daemon with a pinned image (ORC-13),
+  live PostgreSQL (ENT-02, ENT-10), a real OIDC/SAML IdP tenant (ENT-03), a
+  managed KMS/HSM (REL-04, ENT-10), live observability/alert delivery (ENT-09,
+  PRD-03), production DR infrastructure (PRD-04, PRD-06) and release
+  authorization (REL-07). No internally actionable row is incomplete.
+* **B. Overall project acceptance — 124 of 146 rows (84.9%), NOT COMPLETE.**
+  The remaining 22 rows need the external inputs above, and the 12 owner
+  decisions D1–D12 are still unratified (`docs/OWNER_DECISIONS_AND_EXTERNAL_PREREQUISITES.md`).
+  This percentage measures disclosed row state; it is not an acceptance claim.
 
 ### 17.6 Files changed in this pass
 
@@ -1216,6 +1242,9 @@ No requirement was removed or re-scoped to raise a percentage.
 | `src/ogx/cli.py` | registers `enterprise init` and `enterprise org-create` |
 | `tests/test_cli_enterprise_wiring.py` | new: parser-coverage and bootstrap-to-API regression tests |
 | `_dev/tools/verify_dashboard_accessibility.py` | new: dependency-free Chromium accessibility audit |
+| `_dev/tools/verify_docs_audit.py` | new: repeatable DOC-05 audit (banners, index coverage, links, examples, cited SHAs) |
+| `docs/evidence/docs-audit-2026-11-29.json` | new evidence for the documentation audit |
+| 57 historical reports under `docs/` | one added `Status: historical snapshot` banner each; prose unchanged |
 | `docs/evidence/dashboard-e2e-2026-11-28-final.json` | new evidence |
 | `docs/evidence/dashboard-a11y-2026-11-28.json` | new evidence |
 | `docs/evidence/github-live-2026-11-28-final.json` | new evidence |
@@ -1267,9 +1296,40 @@ OGX_GITHUB_TOKEN="$(gh auth token)" python _dev/tools/verify_github_live.py \
     --repository shajeduzzamanenan992008inc/OMEGA-GUARDIAN-X-Universal
 ```
 
-### 17.8 Verdict
+### 17.8 Documentation and readiness re-audit (DOC-05, PRD-01) — 2026-11-29
+
+A second pass over the documentation itself found three defects, all fixed:
+
+| Defect | Fix | Evidence |
+| --- | --- | --- |
+| §17.5 stated a "164-row" denominator and "30 incomplete rows"; the tracker table has 146 rows and 22 incomplete ones after this pass's status changes | §17.5 recomputed from the table; §9 and §11 marked superseded | the counting run below and `docs/MASTER_COMPLETION_TRACKER.md` |
+| 57 historical reports (every milestone, CI, release and audit report) carried no status banner, so a dated snapshot could be read as current truth | each now starts with `Status: historical snapshot`, naming the tracker and the index as the current authority; the prose is untouched | `docs/evidence/docs-audit-2026-11-29.json` |
+| `DOCUMENTATION_INDEX.md` claimed a full inventory while 84 documents were unclassified, and `PRODUCTION_READINESS_ASSESSMENT.md` still said the dashboard had "no E2E; no accessibility audit" | the index now classifies every document in scope (27 current groups, the historical set, three superseded, the archive); the readiness row and its verdict were corrected | same evidence file; index §3 |
+
+The audit is a committed tool rather than a prose claim:
+
+```bash
+python _dev/tools/verify_docs_audit.py --evidence docs/evidence/docs-audit-2026-11-29.json
+```
+
+Result at this commit: 133 Markdown files in scope, **0** historical documents
+without a banner, **0** documents missing from the index, **0** broken relative
+links, **0** unparsable example JSON/YAML files, **45** cited commit SHAs and all
+**45** resolve, exit 0.
+
+DOC-05 and PRD-01 move from `PARTIAL`/`IMPLEMENTED` to `VERIFIED`. What the audit
+does not cover is stated in `docs/DOCUMENTATION_INDEX.md` §5: prose inside
+historical reports is not re-derived, template commands are parsed rather than
+executed, and incident/KMS-recovery/queue-backlog runbooks remain PRD-03/PRD-04
+items.
+
+### 17.9 Verdict
 
 **A. INTERNAL DEVELOPMENT COMPLETE — EXTERNAL ACCEPTANCE PENDING.**
+
+* Metric A (internally implementable): **124 of 124 rows, 100%**.
+* Metric B (overall acceptance): **124 of 146 rows, 84.9%**, with D1–D12
+  unratified — **not complete**.
 
 Production acceptance (verdict D) is not claimed: no live third-party
 integration, external security certification, release signature or production

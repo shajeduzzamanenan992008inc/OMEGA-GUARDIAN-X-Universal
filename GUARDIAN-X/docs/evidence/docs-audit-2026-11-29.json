@@ -1,0 +1,19 @@
+{
+  "tool": "verify_docs_audit.py",
+  "repository": "OMEGA-GUARDIAN-X-Universal",
+  "markdown_files": 133,
+  "current_documents": 65,
+  "checks": {
+    "historical_documents_without_banner": [],
+    "documents_missing_from_index": [],
+    "broken_relative_links": [],
+    "unparsable_examples": [],
+    "unresolved_shas_in_current_documents": {},
+    "unresolved_shas_in_historical_documents": {}
+  },
+  "sha_counts": {
+    "cited_unique": 45,
+    "resolved": 45
+  },
+  "ok": true
+}

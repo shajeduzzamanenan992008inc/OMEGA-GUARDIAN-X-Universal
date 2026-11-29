@@ -1,5 +1,14 @@
 # Milestone I.4 — Final Report: Drop-in Packaging Hygiene
 
+> **Status: historical snapshot.** This document records the state at its own
+> commit (dated inside the text) and is kept unchanged for audit history. It is
+> **not current status**, and its test counts, commits and capability claims
+> must not be quoted as current. The current authority is
+> [`docs/MASTER_COMPLETION_TRACKER.md`](MASTER_COMPLETION_TRACKER.md) and
+> [`docs/MASTER_COMPLETION_REPORT.md`](MASTER_COMPLETION_REPORT.md); the
+> classification is recorded in
+> [`docs/DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) (DOC-05).
+
 > **Milestone I.5 correction (2026-11-26).** The `DROP_IN_VERIFIED` decision
 > still holds for the packaging defect, and the fix is committed in `06ffef4`
 > (HEAD/`origin/main` `a004348`). Limitation 4 below — "no archive-specific unit

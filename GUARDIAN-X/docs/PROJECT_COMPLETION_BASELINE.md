@@ -1,5 +1,14 @@
 # Project Completion Baseline (Phase 0)
 
+> **Status: historical snapshot.** This document records the state at its own
+> commit (dated inside the text) and is kept unchanged for audit history. It is
+> **not current status**, and its test counts, commits and capability claims
+> must not be quoted as current. The current authority is
+> [`docs/MASTER_COMPLETION_TRACKER.md`](MASTER_COMPLETION_TRACKER.md) and
+> [`docs/MASTER_COMPLETION_REPORT.md`](MASTER_COMPLETION_REPORT.md); the
+> classification is recorded in
+> [`docs/DOCUMENTATION_INDEX.md`](DOCUMENTATION_INDEX.md) (DOC-05).
+
 Recorded: 2026-11-24. This document is the Phase 0 forensic baseline for the
 single-agent completion pass. It records what was inspected and what was true
 at that moment; it is not a claim that the project is complete.
