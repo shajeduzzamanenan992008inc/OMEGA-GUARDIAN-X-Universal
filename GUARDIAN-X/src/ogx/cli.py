@@ -2735,12 +2735,12 @@ def cmd_enterprise(args: argparse.Namespace) -> int:
             if args.json:
                 _json_print({
                     "subject": args.subject,
-                    "secret": enrollment.secret,
+                    "secret": "[REDACTED]",
                     "otpauth_uri": enrollment.otpauth_uri,
-                    "warning": "This seed is shown once; confirm it with mfa-confirm.",
+                    "warning": "MFA secret is not printed; use the otpauth URI to enroll, then confirm with mfa-confirm.",
                 })
             else:
-                print(enrollment.secret)
+                print("MFA secret is not printed in clear text.", file=sys.stderr)
                 print(enrollment.otpauth_uri, file=sys.stderr)
         elif args.enterprise_action == "mfa-confirm":
             codes = MfaService().confirm(args.subject, args.code)
